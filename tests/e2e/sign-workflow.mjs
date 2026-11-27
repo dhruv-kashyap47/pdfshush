@@ -6,7 +6,8 @@
  * The sender then seals the PDF in the browser worker and downloads it. The
  * sealed file must have the original two pages plus the audit page.
  *
- * Requires the Worker on :8787 with R2 + D1 local bindings:
+ * Requires the Worker on :8787 with R2 + D1 local bindings and a
+ * SIGN_TOKEN_KEY in .dev.vars (the audit chain is keyed):
  *   pnpm db:local
  *   pnpm dev        # terminal 1
  *   pnpm dev:edge   # terminal 2
@@ -155,6 +156,10 @@ async function main() {
     );
     await sender.getByRole('button', { name: 'Open' }).first().click();
     await sender.getByTestId('sign-detail').waitFor({ timeout: 15_000 });
+    const chain = sender.getByTestId('sign-audit-chain');
+    await chain.waitFor({ timeout: 15_000 });
+    const chainText = (await chain.textContent()) ?? '';
+    check('audit chain is shown as intact', chainText.includes('Audit chain intact'), chainText.slice(0, 80));
     await sender.screenshot({ path: path.join(ARTIFACTS, 'sign-workflow-detail.png'), fullPage: true });
     await sender.getByTestId('sign-finalize').click();
     await sender.getByRole('button', { name: 'Download sealed PDF' }).waitFor({ timeout: 180_000 });
