@@ -67,22 +67,52 @@ chains unverifiable; that is documented in the runbook and the security note.
 
 ## Verification
 
-See the final section of this file. Fill from the release run:
+Run on 2026-11-28 against `feat/seven-tools` (rebased on `origin/main` at
+`09529e7`, 18 commits ahead, no merge commits):
 
-```
-pnpm typecheck
-pnpm test
-pnpm build
-pnpm test:bundle
-pnpm test:deploy-config
-pnpm test:guardrails
-pnpm test:provenance
-pnpm seo:audit
-# all E2E scripts
-```
+| Gate | Result |
+| --- | --- |
+| `pnpm typecheck` | pass — pdf-core, ai-agent, ai-provider, web, edge |
+| `pnpm test` | pass — 1,794 tests (pdf-core 715 + 1 expected fail, ai-agent 152, ai-provider 375, edge 117, web 434) |
+| `pnpm build` | pass — 105 prerendered routes, 100 in the sitemap |
+| `pnpm test:bundle` | pass — main chunk **166.7 kB**, 68 modules, **0 engines**; 41 lazy app chunks, 0 engines; pad lazy; engines in worker chunks |
+| `pnpm test:deploy-config` | pass |
+| `pnpm test:guardrails` | pass — 5 scanners + 5 planted self-tests |
+| `pnpm test:provenance` | pass — 0 derived files, notice present |
+| `pnpm seo:audit` | pass — 105 pages, 100/100 sitemap URLs, 0 warnings |
+| E2E | pass — smoke, sign, text-edit, text-model, text-ux, ai, plain-tools, next-tools, bookmark-batch, offline, reach, a11y, account-avatar, seo, keyboard, cross-browser, editor-touch, editor-unmount, editor-cancel, editor-parity, editor-rail, signature-upload, stale-build, verify, forms-bookmarks, dark-mode, deskew, ocr, sprint6, word-to-pdf, pdf-to-word, pdf-to-ppt, pdf-to-excel, html-to-pdf, convert-batch, sign-workflow, sweep |
 
-Bundle budget: main chunk must stay **166.7 kB** with **0 engines**; the lazy
-chunks must also carry no PDF engine.
+The sign E2E needed a local `SIGN_TOKEN_KEY` in `.dev.vars`; without it the
+dashboard correctly says “No audit chain”, so the suite now documents the
+requirement and asserts “Audit chain intact (N events)”.
+
+## Phase 1 limits audit (read-only)
+
+Every tool still states its honest limits and privacy path on the page:
+
+- **Word → PDF** — raster/not selectable and OCR in the FAQ and limit note; `.docx`
+  only, page-break caveat, 80 pages / 25 MB in the limit note; no upload.
+- **PDF → Word** — structural (not pixel) layout, scans flagged for OCR, 30 inline
+  images, 500-page cap; no upload.
+- **PDF → PowerPoint** — image per slide, text not editable, page/render caps,
+  links/animations lost; no upload.
+- **PDF → Excel** — text layer required, structural confidence only, safety-first
+  number rules, page/table caps; no upload (shared trust note).
+- **HTML → PDF** — upload disclosed, 512 KB cap, blocked remote assets, daily
+  quota and timeout; no URL mode.
+- **Convert batch** — 20-file cap, per-file ceilings, no upload, honest per-row
+  failure. **One gap:** its PDF → Excel target writes detected tables without the
+  single-file preview/confidence score, and the page does not say that table
+  structure is inferred and unverified. Proposed one-line FAQ addition (not
+  applied, pending owner approval): “Is a batch Excel extraction checked? — No.
+  A batch run writes the detected tables directly, without the single-file
+  preview or confidence score. Re-run important tables through PDF to Excel and
+  check the grid before relying on the numbers.”
+- **Sign & route** — 20 MB / 80 pages / 10 signers / 40 fields, 14-day links,
+  30-day retention, R2 + D1 storage, not a qualified signature; the new audit
+  chain states both what it detects and what it does not prove.
+
+No FAQ or warning-panel change was made in this pass.
 
 ## Deploy
 
