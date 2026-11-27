@@ -91,4 +91,18 @@ export interface Env {
   DODO_PRODUCT_CREDITS?: string;
   DODO_PRODUCT_PASS_30D?: string;
   DODO_PRODUCT_DONATE?: string;
+
+  /**
+   * HTML -> PDF via Cloudflare Browser Run. Off unless both values are set.
+   * The token is a secret (`wrangler secret put BROWSER_RUN_API_TOKEN`); the
+   * account id is not. `BROWSER_RUN_API_BASE` exists so a local E2E can point at
+   * a mock without changing production code.
+   */
+  CLOUDFLARE_ACCOUNT_ID?: string;
+  BROWSER_RUN_API_TOKEN?: string;
+  BROWSER_RUN_API_BASE?: string;
+  /** Attempts per UTC day across the deployment. Free Browser Run: 10 min/day. */
+  HTML_TO_PDF_DAILY_CAP?: string;
+  /** Attempts per IP per UTC day. Bounds one visitor after the 10s burst. */
+  HTML_TO_PDF_IP_DAILY_CAP?: string;
 }

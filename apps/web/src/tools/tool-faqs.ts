@@ -1507,9 +1507,38 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
         'A merged header above a ruled table is recovered as a merged cell. A scan has no text layer, so run OCR first. Whitespace-only columns can still be missed, and the tool says when it finds no table.',
     },
   ],
+
+  'html-to-pdf': [
+    {
+      question: 'Does HTML to PDF upload my document?',
+      answer:
+        'Yes. This is the one tool that uploads: the HTML is sent to Cloudflare Browser Run for rendering and returned as a PDF. pdfshush does not store the HTML or the result.',
+    },
+    {
+      question: 'Can I render a URL instead of HTML?',
+      answer:
+        'No. URL mode would let the renderer fetch arbitrary hosts, which is an SSRF risk. Paste the HTML or upload an .html file; remote assets in that HTML are blocked too.',
+    },
+    {
+      question: 'Which CSS and images work?',
+      answer:
+        'Inline <style> and style attributes work, and data: images render. Remote stylesheets, images, fonts and scripts are blocked, so a page that depends on a CDN will render unstyled.',
+    },
+    {
+      question: 'Why is there a daily limit?',
+      answer:
+        'Cloudflare Browser Run has a small free budget of about 10 browser-minutes per day. The shared cap is 60 renders, with one request per 10 seconds. When it is gone, the page says so and points to Print → Save as PDF.',
+    },
+    {
+      question: 'What paper size does it use?',
+      answer:
+        'A4 with 12 mm margins by default. If the HTML sets an @page size, the renderer prefers that CSS page size.',
+    },
+  ],
 };
 
 /** The FAQ for a slug, or an empty list when the tool has not shipped yet. */
 export function faqsFor(slug: string): readonly ToolFaqItem[] {
   return TOOL_FAQS[slug] ?? [];
 }
+

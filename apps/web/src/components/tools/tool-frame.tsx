@@ -32,6 +32,10 @@ const REMOTE_TRUST: Record<string, { label: string; body: string }> = {
     label: 'Runs on your machine.',
     body: 'The MCP server is a local process you launch. It sends each tool call to the pdfshush API, so a document passed to it is uploaded for that call and deleted within an hour.',
   },
+  'html-to-pdf': {
+    label: 'The HTML is uploaded for rendering.',
+    body: 'Cloudflare Browser Run renders the HTML on a server because a print engine needs a real browser. The HTML is sent for that one conversion and is not stored by pdfshush; remote assets are blocked.',
+  },
 };
 
 interface ToolFrameProps {

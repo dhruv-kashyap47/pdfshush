@@ -14,6 +14,7 @@ import { accountRoutes } from './routes/account.js';
 import { aiRoutes } from './routes/ai.js';
 import { authRoutes } from './routes/auth.js';
 import { billingRoutes } from './routes/billing.js';
+import { htmlToPdfRoutes } from './routes/html-to-pdf.js';
 import { metaRoutes } from './routes/meta.js';
 import { sponsorRoutes } from './routes/sponsors.js';
 
@@ -22,6 +23,7 @@ export const app = new Hono<AppEnv>();
 // Registered before the gate table in `metaRoutes`, which owns the catch-all
 // `/api/jobs/*`, `/api/v1/*` and friends. `/api/ai/chat` is a real route now.
 app.route('/', aiRoutes);
+app.route('/', htmlToPdfRoutes);
 app.route('/', metaRoutes);
 app.route('/', authRoutes);
 app.route('/', accountRoutes);

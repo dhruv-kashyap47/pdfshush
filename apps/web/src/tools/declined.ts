@@ -15,13 +15,6 @@ export interface DeclinedCopy {
 }
 
 export const DECLINED_COPY: Record<string, DeclinedCopy> = {
-  'html-to-pdf': {
-    what: 'would render a URL or an HTML file into a print-perfect PDF.',
-    why: 'It needs a headless browser on a server, plus SSRF protection and a network policy. That is a server product, not a browser tool, so it cannot sit behind the “nothing is uploaded” promise.',
-    alternative: {
-      note: 'Use your browser’s Print → Save as PDF, then bring the result here to edit, sign or compress it.',
-    },
-  },
   'sign-workflow': {
     what: 'would send a document to several signers in order, then file the completed copy.',
     why: 'Routing needs accounts, stored documents, email delivery and an audit trail — a server product with a retention policy, not something a tab can honestly promise.',

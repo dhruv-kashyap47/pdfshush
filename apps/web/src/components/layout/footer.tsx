@@ -75,12 +75,12 @@ export function SiteFooter() {
               <Logo />
             </Link>
             <p className="mt-3 max-w-sm text-sm text-muted-foreground">
-              Free PDF tools that run entirely in your browser. No sign-up, no watermarks, no
-              upload. Your files never leave this device.
+              Free PDF tools that run in your browser. No sign-up, no watermarks, no upload for the
+              local tools. The two server-backed tools say so before you start.
             </p>
             <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
               <ShieldCheck className="h-4 w-4 text-primary" />
-              Files are processed locally and never uploaded.
+              Files stay on this device except where a tool clearly says otherwise.
             </p>
           </div>
 

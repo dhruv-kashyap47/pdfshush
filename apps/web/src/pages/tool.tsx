@@ -24,6 +24,7 @@ import { ExtractImagesTool } from '@/components/tools/extract-images-tool';
 import { FlattenTool } from '@/components/tools/flatten-tool';
 import { FlipTool } from '@/components/tools/flip-tool';
 import { GrayscaleTool } from '@/components/tools/grayscale-tool';
+import { HtmlToPdfTool } from '@/components/tools/html-to-pdf-tool';
 import { PdfToTextTool } from '@/components/tools/pdf-to-text-tool';
 import { RemoveAnnotationsTool } from '@/components/tools/remove-annotations-tool';
 import { ResizeTool } from '@/components/tools/resize-tool';
@@ -192,6 +193,8 @@ const LIVE_BODIES: Record<string, ComponentType> = {
   'pdf-to-ppt': PdfToPptTool,
   // Convert-from-PDF batch: benchmarked table detection and a tiny XLSX writer.
   'pdf-to-excel': PdfToExcelTool,
+  // Server-rendered batch: the HTML is uploaded to Browser Run, with a D1 cap.
+  'html-to-pdf': HtmlToPdfTool,
 };
 
 export function ToolPage() {

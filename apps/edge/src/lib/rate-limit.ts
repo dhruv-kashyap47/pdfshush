@@ -35,10 +35,27 @@ export async function underHourlyLimit(
   limit: number,
   subject?: string,
 ): Promise<boolean> {
+  return underWindowLimit(c, prefix, limit, 60 * 60 * 1000, subject);
+}
+
+/**
+ * The same atomic counter over an arbitrary window.
+ *
+ * The HTML renderer needs two clocks: a 10-second burst limit and a daily
+ * ceiling. Both are one row per (key, window), so two Workers cannot both see
+ * "one request left" and spend it twice.
+ */
+export async function underWindowLimit(
+  c: Context<AppEnv>,
+  prefix: string,
+  limit: number,
+  windowMs: number,
+  subject?: string,
+): Promise<boolean> {
   const now = Date.now();
-  const hour = Math.floor(now / (60 * 60 * 1000));
-  const key = `${prefix}:${await sha256Hex(subject ?? clientAddress(c))}:${hour}`;
-  const expiresAt = (hour + 1) * 60 * 60 * 1000;
+  const windowStart = Math.floor(now / windowMs) * windowMs;
+  const expiresAt = windowStart + windowMs;
+  const key = `${prefix}:${await sha256Hex(subject ?? clientAddress(c))}:${windowStart}`;
   const row = await c.env.DB.prepare(
     `INSERT INTO quota_counters (key, count, expires_at)
      VALUES (?, 1, ?)

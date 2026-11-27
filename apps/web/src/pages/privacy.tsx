@@ -6,9 +6,9 @@ export function PrivacyPage() {
   return (
     <InfoPage
       eyebrow="Privacy"
-      title="Your files stay on your device."
-      summary="pdfshush is built so the ordinary PDF tools work without an upload. This page explains the narrow cases where something can leave your browser, what is stored locally, and how to remove it."
-      updated="26 November 2026"
+      title="Most files stay on your device."
+      summary="pdfshush is built so the ordinary PDF tools work without an upload. Two tools are explicit exceptions: HTML to PDF sends the HTML to Cloudflare Browser Run, and Sign & route stores the document and signatures until retention deletes them. This page explains those paths, what is stored locally, and how to remove it."
+      updated="27 November 2026"
     >
       <InfoSection id="who" title="Who we are">
         <p>
@@ -28,10 +28,12 @@ export function PrivacyPage() {
       <InfoSection id="short-version" title="The short version">
         <p>
           The client-side tools run inside this tab. Your PDF or image is read by a worker in the
-          browser, edited there, and written back from the same tab. There is no upload endpoint to
-          call. No account is required. Every page loads Google Tag Manager and Google Analytics to
-          count visits and page views; that tag never receives a document, a filename or anything you
-          open in a tool. There are no advertising cookies on this deployment.
+          browser, edited there, and written back from the same tab. No account is required. The
+          exceptions are named below: HTML to PDF uploads the HTML for rendering, and Sign &amp;
+          route stores a document and its signatures until the retention window ends. Every page
+          loads Google Tag Manager and Google Analytics to count visits and page views; that tag
+          never receives a document, a filename or anything you open in a tool. There are no
+          advertising cookies on this deployment.
         </p>
         <p>
           You can verify the local-processing claim yourself on the{' '}
@@ -60,16 +62,28 @@ export function PrivacyPage() {
 
       <InfoSection id="leaving-device" title="When data can leave your device">
         <p>
-          The AI tools are the exception, and only when you choose to use them. If you configure a
-          provider with your own API key, the text or image you ask about is sent directly from your
-          browser to that provider. The key is stored in this browser, not on a pdfshush server. The
-          provider’s own privacy terms apply to that request.
+          <strong>HTML to PDF</strong> uploads the HTML you paste or choose to Cloudflare Browser
+          Run, which renders it in a headless browser and returns the PDF. The request is one
+          conversion; pdfshush does not store the HTML or the result. Remote images, stylesheets,
+          fonts and scripts in that HTML are blocked, and there is no URL mode.
+        </p>
+        <p>
+          <strong>Sign &amp; route</strong> stores the document in Cloudflare R2 and its signing
+          state and audit events in D1 so a signer can open a link later. Documents and signatures
+          are deleted by the retention policy; the page and the signing link state the window before
+          anyone uploads.
+        </p>
+        <p>
+          The AI tools are the other exception, and only when you choose to use them. If you
+          configure a provider with your own API key, the text or image you ask about is sent
+          directly from your browser to that provider. The key is stored in this browser, not on a
+          pdfshush server. The provider’s own privacy terms apply to that request.
         </p>
         <p>
           Accounts and the managed AI panel are live on this deployment, but neither receives a
           document unless you ask it to: signing in stores account details, and the AI panel sends
           the text you select in the editor. Workflows, the REST API and the MCP server belong to the
-          archived server tier and do not run here, so there is no other upload endpoint.
+          archived server tier and do not run here.
         </p>
       </InfoSection>
 

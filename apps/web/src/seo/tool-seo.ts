@@ -1086,6 +1086,25 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
     ],
     related: ['pdf-to-text', 'pdf-to-word', 'ocr-pdf'],
   },
+
+  'html-to-pdf': {
+    title: 'HTML to PDF Converter Online Free – Paste HTML | PDFShush',
+    description:
+      "Render pasted or uploaded HTML to a print-ready PDF with Cloudflare Browser Run. A4 output, inline CSS and data images, a 512 KB cap and an honest upload notice.",
+    h1: 'HTML to PDF Converter Online Free',
+    keywords: ['html to pdf', 'convert html to pdf', 'html to pdf online', 'html file to pdf'],
+    benefit: 'Render HTML into a print-ready PDF.',
+    summary:
+      'HTML to PDF turns pasted markup or an uploaded .html file into a PDF with a real browser engine. This is the one tool on this site that uploads the document: the HTML goes to Cloudflare Browser Run, which renders it and returns the file. There is no URL mode, so the renderer cannot be pointed at an arbitrary host. Inline CSS and data: images render; remote images, stylesheets, fonts and scripts are blocked. Free capacity is shared and finite, so an exhausted day says so and points to Print → Save as PDF.',
+    audience:
+      'Developers checking a print stylesheet, offices turning an HTML invoice into a PDF, and anyone who needs a document rather than a screenshot.',
+    steps: [
+      'Paste HTML or choose an .html file (up to 512 KB).',
+      'Render it; Cloudflare returns an A4 PDF.',
+      'Download and check long or externally-styled pages.',
+    ],
+    related: ['word-to-pdf', 'pdf-to-word', 'compress-pdf'],
+  },
 };
 
 /** Fallback so a newly registered live tool still gets a usable page. */
@@ -1108,3 +1127,4 @@ export function toolSeoFor(slug: string, name: string, description: string): Too
     }
   );
 }
+

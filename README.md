@@ -26,7 +26,7 @@
 
 <img src="docs/assets/readme-hero.svg" alt="A PDF is signed and redacted on the device. Floating chips read Merge PDF, Sign and fill, and OCR, next to a badge that reads zero uploads." width="100%">
 
-**pdfshush is a free PDF toolkit that runs entirely in your browser.** Merge, split, sign, redact, OCR, compress: pick a tool, drop a file, download the result. Your document never leaves your device.
+**pdfshush is a free PDF toolkit that runs in your browser.** Merge, split, sign, redact, OCR, compress: pick a tool, drop a file, download the result. Most tools keep the document on your device. HTML to PDF and Sign & route use a server and say so before you start.
 
 No account. No upload. No waiting for a server.
 

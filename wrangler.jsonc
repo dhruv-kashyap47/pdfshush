@@ -119,6 +119,17 @@
     "AI_ANON_GLOBAL_PER_DAY": "30",
     "AI_PRO_GLOBAL_PER_DAY": "10",
 
+    // HTML to PDF uses Cloudflare Browser Run. Off until the account id (a var)
+    // and BROWSER_RUN_API_TOKEN (a secret) both exist:
+    //
+    //   npx wrangler secret put BROWSER_RUN_API_TOKEN
+    //
+    // Free Browser Run is about 10 browser-minutes/day. At ~10 s a conversion
+    // that is roughly 60 runs, so the default daily cap is 60. Raise both
+    // numbers together after measuring the account's real budget.
+    "HTML_TO_PDF_DAILY_CAP": "60",
+    "HTML_TO_PDF_IP_DAILY_CAP": "10",
+
     // Billing. Dodo Payments is the merchant of record, so it owns tax and
     // receipts; this Worker only creates checkouts and verifies webhooks.
     //

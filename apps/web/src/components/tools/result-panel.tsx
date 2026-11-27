@@ -20,6 +20,11 @@ interface ResultPanelProps {
   continueLabel?: string;
   /** Non-blocking notices from the engine; the download is still usable. */
   warnings?: Array<string | JobWarning>;
+  /**
+   * Whether this result was produced in the tab. HTML to PDF is rendered by a
+   * Worker, so its success screen must not claim "0 bytes uploaded".
+   */
+  local?: boolean;
   children?: ReactNode;
   footerNote?: ReactNode;
 }
@@ -39,6 +44,7 @@ export function ResultPanel({
   onContinue,
   continueLabel = 'Continue',
   warnings,
+  local = true,
   children,
   footerNote,
 }: ResultPanelProps) {
@@ -49,8 +55,8 @@ export function ResultPanel({
     .filter((warning) => warning.trim().length > 0);
 
   useEffect(() => {
-    announceLocalProcessing(pageCount);
-  }, [pageCount]);
+    if (local) announceLocalProcessing(pageCount);
+  }, [pageCount, local]);
 
   return (
     <div className="rounded-xl border border-primary/30 bg-primary/5 p-5">

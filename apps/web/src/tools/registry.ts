@@ -173,6 +173,8 @@ const LIVE = new Set([
   'pdf-to-ppt',
   // Convert batch (2026-11-27): benchmarked tables -> XLSX.
   'pdf-to-excel',
+  // Convert batch (2026-11-27): HTML rendered by Cloudflare Browser Run.
+  'html-to-pdf',
 ]);
 
 /**
@@ -249,6 +251,7 @@ const TOOL_NEXT: Record<string, string[]> = {
   'pdf-to-word': ['word-to-pdf', 'ocr-pdf', 'pdf-to-text'],
   'pdf-to-ppt': ['pdf-to-jpg', 'pdf-to-word', 'compress-pdf'],
   'pdf-to-excel': ['pdf-to-text', 'pdf-to-word', 'ocr-pdf'],
+  'html-to-pdf': ['pdf-to-word', 'compress-pdf', 'merge-pdf'],
 };
 
 const tool = (

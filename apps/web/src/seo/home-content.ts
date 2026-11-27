@@ -35,7 +35,7 @@ export const HOME_KEYWORDS = [
 ];
 
 export const HOME_INTRO = [
-  `${SITE_NAME} is a free online PDF toolkit for people who need to fix a file fast. Students upload assignments. Job seekers send a resume. Offices share invoices. Candidates fill exam and government forms. Every tool runs in your browser tab, so the file you open stays with you. Nothing is uploaded, nothing is stored on a server, and you do not need an account.`,
+  `${SITE_NAME} is a free online PDF toolkit for people who need to fix a file fast. Students upload assignments. Job seekers send a resume. Offices share invoices. Candidates fill exam and government forms. Almost every tool runs in your browser tab, so the file you open stays with you: nothing is uploaded, nothing is stored on a server, and you do not need an account. The two exceptions are HTML to PDF, which sends the HTML to Cloudflare for rendering, and Sign & route, which stores a document until its retention window ends. Both say so before you start.`,
   `Use it to make a PDF smaller for a 200 KB or 100 KB upload, type on a page with a free PDF editor, combine files into one PDF, cut a long PDF into parts, or turn a PDF into JPG, PNG or text. You can also remove private details, lock a file with a password, open a file you own, fill a form, sign it, or read it in dark mode. The everyday job never needs an upload button.`,
 ];
 

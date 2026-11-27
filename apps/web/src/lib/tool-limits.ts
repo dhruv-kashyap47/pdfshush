@@ -93,6 +93,7 @@ export const TOOL_LIMIT_NOTES: Record<string, string> = {
   'pdf-to-word': `Up to ${client.maxPages} pages per run. Text, headings, lists, basic bold/italic and up to ${PDF_TO_WORD_LIMITS.maxImages} inline images; columns, floats and exact spacing are not reproduced, and a scan needs OCR first.`,
   'pdf-to-ppt': `Up to ${PDF_TO_PPT_LIMITS.maxPages} pages per run, each rendered at ${PDF_TO_PPT_LIMITS.renderWidthPx.toLocaleString()} px wide. Every slide is an image: text, tables and charts are not editable in PowerPoint.`,
   'pdf-to-excel': `Up to ${PDF_TO_EXCEL_LIMITS.maxPages} pages and ${PDF_TO_EXCEL_LIMITS.maxTables} tables per run, ${PDF_TO_EXCEL_LIMITS.maxRowsPerSheet.toLocaleString()} rows per sheet. Numbers are converted only when the whole cell parses safely; confidence is structural and the preview is shown before download.`,
+  'html-to-pdf': `Up to 512 KB of HTML per conversion, a 60-second render timeout and one request every 10 seconds. The shared free budget is 60 renders per day (about 10 Browser Run minutes); remote images, stylesheets, fonts and scripts are blocked.`,
 };
 
 /** Falls back to the global client ceiling for a slug we forgot to describe. */
@@ -102,3 +103,4 @@ export function limitNoteFor(slug: string): string {
     `Up to ${pages} pages and ${perRun} per run (${perFile} per file).`
   );
 }
+

@@ -35,3 +35,11 @@ DODO_ENVIRONMENT=test
 # DODO_PRODUCT_CREDITS=
 # DODO_PRODUCT_PASS_30D=
 # DODO_PRODUCT_DONATE=
+
+# HTML to PDF (Cloudflare Browser Run, optional). Without both the account id
+# and the token every request answers 503 with a clear "not switched on" panel.
+# Create a token with Browser Run - Edit permission.
+CLOUDFLARE_ACCOUNT_ID=
+BROWSER_RUN_API_TOKEN=
+# Local-only override for E2E tests that point at a mock renderer.
+# BROWSER_RUN_API_BASE=http://127.0.0.1:8790
