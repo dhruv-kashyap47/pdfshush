@@ -55,7 +55,11 @@ export function sanitizeHtmlForPdf(input: string): SanitizeResult {
     removed.frames += 1;
     return '';
   });
-  html = html.replace(/<meta\b[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*>/gi, () => {
+  // Remove every user meta tag. Removing only http-equiv=refresh was
+  // bypassable with an entity-encoded value (`re&#102;resh`), which the HTML
+  // parser decodes before acting on it. A meta refresh is a navigation, which
+  // rejectResourceTypes does not block.
+  html = html.replace(/<meta\b[^>]*\/?>/gi, () => {
     removed.refresh += 1;
     return '';
   });
@@ -72,11 +76,32 @@ export function sanitizeHtmlForPdf(input: string): SanitizeResult {
   // provider would block the rest, but removing them keeps the payload smaller.
   html = html.replace(
     /\s(src|srcset|poster|data)\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/gi,
-    (whole, _attribute: string, _quoted: string, doubleValue: string, singleValue: string, bare: string) => {
+    (whole, attribute: string, _quoted: string, doubleValue: string, singleValue: string, bare: string) => {
       const value = (doubleValue ?? singleValue ?? bare ?? '').trim();
-      if (/^(data:|#|about:blank$)/i.test(value) || value.length === 0) return whole;
+      if (value.length === 0) return whole;
+      // A srcset can carry a safe data: candidate and an external one in the
+      // same value. The data: fast path must not let the external candidate
+      // through.
+      if (attribute.toLowerCase() === 'srcset' && /(https?:|\/\/|blob:)/i.test(value)) {
+        removed.externalSources += 1;
+        return '';
+      }
+      if (/^(data:|#|about:blank$)/i.test(value)) return whole;
       removed.externalSources += 1;
       return '';
+    },
+  );
+
+  // CSS can fetch a stylesheet or an image without an HTML attribute.
+  html = html.replace(/@import\b[^;{}]*;?/gi, () => {
+    removed.externalSources += 1;
+    return '';
+  });
+  html = html.replace(
+    /url\(\s*(['"]?)(?:https?:|\/\/|blob:)[^)]*\)/gi,
+    () => {
+      removed.externalSources += 1;
+      return 'url(data:,)';
     },
   );
 
@@ -89,7 +114,21 @@ export function sanitizeHtmlForPdf(input: string): SanitizeResult {
     },
   );
 
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${CSP}">`;
+  // External links are removed as well. An <a> cannot fetch at render time, but
+  // SVG <use>/<image> and other resource elements use href, and a navigation is
+  // outside rejectResourceTypes' resource list. Fragments, mailto:, tel: and
+  // data: are kept.
+  html = html.replace(
+    /\s(xlink:href|href)\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/gi,
+    (whole, _attribute: string, _quoted: string, doubleValue: string, singleValue: string, bare: string) => {
+      const value = (doubleValue ?? singleValue ?? bare ?? '').trim();
+      if (value.length === 0 || /^(#|mailto:|tel:|data:)/i.test(value)) return whole;
+      removed.externalSources += 1;
+      return '';
+    },
+  );
+
+  const meta = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}">`;
   if (/<head\b[^>]*>/i.test(html)) {
     html = html.replace(/<head\b[^>]*>/i, (head) => `${head}${meta}`);
   } else if (/<html\b[^>]*>/i.test(html)) {

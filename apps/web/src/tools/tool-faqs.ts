@@ -1522,7 +1522,7 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
     {
       question: 'Which CSS and images work?',
       answer:
-        'Inline <style> and style attributes work, and data: images render. Remote stylesheets, images, fonts and scripts are blocked, so a page that depends on a CDN will render unstyled.',
+        'Inline <style> and style attributes work, and data: images render. Remote stylesheets, images, fonts and scripts are blocked and external links are removed, so a page that depends on a CDN will render unstyled.',
     },
     {
       question: 'Why is there a daily limit?',
@@ -1602,4 +1602,5 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
 export function faqsFor(slug: string): readonly ToolFaqItem[] {
   return TOOL_FAQS[slug] ?? [];
 }
+
 

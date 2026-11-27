@@ -170,6 +170,67 @@ describe('HTML to PDF', () => {
     expect(response.status).toBe(503);
     expect(((await response.json()) as { code: string }).code).toBe('browser_quota');
   });
+
+  it('does not forward the provider error body', async () => {
+    stubProvider(async () => new Response('internal secret stack', { status: 500 }));
+    const response = await post({ html: '<p>Hello</p>' });
+    expect(response.status).toBe(502);
+    const body = await response.text();
+    expect(body).not.toContain('secret');
+    expect(body).not.toContain('stack');
+  });
+
+  it('rejects a cross-origin request', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const response = await app.fetch(
+      new Request(`${ORIGIN}/api/html-to-pdf`, {
+        method: 'POST',
+        headers: { origin: 'https://evil.test', 'content-type': 'application/json' },
+        body: JSON.stringify({ html: '<p>Hello</p>' }),
+      }),
+      env as never,
+      executionContext as never,
+    );
+    expect(response.status).toBe(403);
+    expect(((await response.json()) as { code: string }).code).toBe('origin');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('serializes the shared daily cap under concurrent requests', async () => {
+    env = testEnv(db, {
+      CLOUDFLARE_ACCOUNT_ID: 'acct_test',
+      BROWSER_RUN_API_TOKEN: 'browser_test_token',
+      BROWSER_RUN_API_BASE: 'https://browser.test/client/v4',
+      HTML_TO_PDF_DAILY_CAP: '1',
+    });
+    const calls = stubProvider();
+    const responses = await Promise.all(
+      Array.from({ length: 6 }, (_, index) =>
+        post({ html: `<p>concurrent ${index}</p>` }, { ip: `203.0.113.${40 + index}` }),
+      ),
+    );
+    const ok = responses.filter((response) => response.status === 200);
+    const capped = responses.filter((response) => response.status === 429);
+    expect(ok).toHaveLength(1);
+    expect(capped).toHaveLength(5);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('enforces the per-IP daily cap after the burst window', async () => {
+    env = testEnv(db, {
+      CLOUDFLARE_ACCOUNT_ID: 'acct_test',
+      BROWSER_RUN_API_TOKEN: 'browser_test_token',
+      BROWSER_RUN_API_BASE: 'https://browser.test/client/v4',
+      HTML_TO_PDF_IP_DAILY_CAP: '1',
+    });
+    stubProvider();
+    expect((await post({ html: '<p>One</p>' })).status).toBe(200);
+    db.sqlite.prepare("UPDATE quota_counters SET expires_at = 0 WHERE key LIKE 'html-pdf:burst:%'").run();
+    const second = await post({ html: '<p>Two</p>' });
+    expect(second.status).toBe(429);
+    expect(((await second.json()) as { code: string }).code).toBe('ip_daily_quota');
+  });
 });
 
 describe('HTML sanitizer', () => {
@@ -200,5 +261,49 @@ describe('HTML sanitizer', () => {
 
   it('measures UTF-8 bytes, not character count', () => {
     expect(htmlByteLength('é')).toBe(2);
+  });
+
+  it('removes every user meta tag, including an entity-encoded refresh', () => {
+    const result = sanitizeHtmlForPdf(
+      '<html><head><meta http-equiv="re&#102;resh" content="0;url=https://evil.test"><meta charset="utf-8"></head><body><p>Visible</p></body></html>',
+    );
+    expect(result.html).not.toContain('evil.test');
+    expect(result.html).not.toContain('refresh');
+    expect(result.html).toContain('Content-Security-Policy');
+  });
+
+  it('removes external href and xlink:href values but keeps fragments', () => {
+    const result = sanitizeHtmlForPdf(
+      '<svg><image xlink:href="https://evil.test/a.png"/><use href="//evil.test/b.svg"/></svg><a href="https://evil.test/page">link text</a><a href="#local">fragment</a>',
+    );
+    expect(result.html).not.toContain('evil.test');
+    expect(result.html).toContain('link text');
+    expect(result.html).toContain('#local');
+  });
+
+  it('strips a mixed srcset and external CSS urls/imports', () => {
+    const result = sanitizeHtmlForPdf(
+      '<img srcset="data:image/png;base64,AAAA 1x, https://evil.test/a.png 2x"><style>@import url("https://evil.test/x.css"); body{background:url(https://evil.test/bg.png)}</style>',
+    );
+    expect(result.html).not.toContain('evil.test');
+    expect(result.html).not.toContain('@import');
+  });
+
+  it('neutralises foreignObject content and keeps data images', () => {
+    const result = sanitizeHtmlForPdf(
+      '<svg><foreignObject><img src="https://evil.test/x.png"><script>alert(1)</script></foreignObject></svg><img src="data:image/png;base64,AAAA">',
+    );
+    expect(result.html).not.toContain('evil.test');
+    expect(result.html).not.toContain('<script');
+    expect(result.html).toContain('data:image/png');
+  });
+
+  it('keeps the provider resource block list broad', async () => {
+    const calls = stubProvider();
+    await post({ html: '<p>Hello</p>' });
+    const types = calls[0]!.body.rejectResourceTypes as string[];
+    for (const type of ['image', 'media', 'font', 'stylesheet', 'script', 'xhr', 'fetch']) {
+      expect(types).toContain(type);
+    }
   });
 });

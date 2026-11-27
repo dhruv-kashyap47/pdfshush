@@ -185,7 +185,7 @@ export function HtmlToPdfTool() {
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             Cloudflare Browser Run rendered it and returned the PDF. pdfshush does not store the
-            HTML or the result. Remote images, stylesheets, fonts and scripts were blocked.
+            HTML or the result. Remote images, stylesheets, fonts and scripts were blocked, and external links were removed.
           </p>
         </div>
         <ResultPanel
@@ -366,7 +366,7 @@ export function HtmlToPdfTool() {
             gone, the page says so and points to Print → Save as PDF.
           </li>
           <li>Paper is A4 with 12 mm margins unless the CSS sets an @page size.</li>
-          <li>Remote assets are blocked, so a page that depends on a CDN stylesheet renders unstyled.</li>
+          <li>Remote assets and external links are blocked, so a page that depends on a CDN stylesheet renders unstyled.</li>
         </ul>
       </div>
 
@@ -379,4 +379,5 @@ export function HtmlToPdfTool() {
     </div>
   );
 }
+
 
