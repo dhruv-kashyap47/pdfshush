@@ -155,7 +155,7 @@ async function main() {
     // OCR the second scan page, then return to the first: its confidence must
     // survive the second run rather than being cleared by the cache invalidation.
     await page.getByTestId('editor-page-1').scrollIntoViewIfNeeded();
-    await page.getByTestId('editor-page-1').click({ position: { x: 90, y: 90 } });
+    await page.getByTestId('editor-page-1').click();
     await waitFor(
       async () => (await page.getByTestId('ocr-scan-banner').count()) === 1,
       30_000,
@@ -182,6 +182,17 @@ async function main() {
     check(
       'the first page keeps its confidence after a second OCR run',
       /% mean confidence/i.test(await page.getByTestId('ocr-provenance').innerText()),
+    );
+    // The second OCR run must actually settle before the export; the receipt
+    // counts completed OCR pages, and a save while the worker is still busy
+    // raced that count in the old test (it could see 1 instead of 2).
+    await waitFor(
+      async () => {
+        const stats = await poolStats(page);
+        return stats && stats.busy === 0 && stats.queued === 0 ? stats : null;
+      },
+      300_000,
+      'OCR worker idle before export',
     );
 
     const ocrBytes = await saveAndDownload(page, '-edited.pdf');
@@ -255,3 +266,4 @@ async function main() {
 }
 
 await main();
+
