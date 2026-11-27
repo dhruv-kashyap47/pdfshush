@@ -53,7 +53,7 @@ extras (AI, e-sign, public API + own MCP server, workflow automation).
 | **Cloudflare-only cut** | No servers. One Worker + Static Assets + D1; archive the Express/BullMQ/Redis/Mongo tier; browser-only PDF work; AI = BYOK everywhere + managed OpenRouter trial | 🟢 **Shipped and deployed 2026-11-26** — server tier moved to `archive/`, tagged `server-tier-v1`; active workspace is 5 projects; typecheck + 1 582 unit tests at the cut (1 586 after the audit) + build + bundle + guardrails + SEO green. Worker deployed to `pdfshush.com`, surfaces gated, accounts and managed AI live; repository audit, CI recovery and licence ledger closed (see §45) |
 | **Audit, CI recovery and licensing** | Full-repository audit: bug fixes, the cross-browser 502, the profile photo, dependency/licence inventory and browser gates | ✅ **done 2026-11-26** - 14 commits, 1 586 unit tests + 1 expected fail, all 29 `test:e2e:*` suites green, production redeployed; open owner decisions in §45 |
 | **Dodo payments sprint** | Recurring Pro (`$6/mo` · `$48/yr`), 30-day pass, credit packs, donations and the two sponsor slots; one webhook, Standard Webhooks verification, `billing_events` idempotency | 🟢 **live 2026-11-27** — seven live products, `/pricing`, membership dashboard and hosted portal deployed; one real `$3` pass granted; refund and dispute revocation added from a `billing_payments` ledger (§48) |
-| **Seven-tool conversion batch** | Clear the seven remaining declined slugs in order: Word→PDF, PDF→Word, PDF→PowerPoint, PDF→Excel, HTML→PDF, batch convert, and a phased sign workflow. Client-first, worker-packaged engines, honest limits. | 🟢 **in progress 2026-11-27** — `word-to-pdf`, `pdf-to-word`, `pdf-to-ppt`, `pdf-to-excel` and `html-to-pdf` live (53 of 58; 2 declined) |
+| **Seven-tool conversion batch** | Clear the seven remaining declined slugs in order: Word→PDF, PDF→Word, PDF→PowerPoint, PDF→Excel, HTML→PDF, batch convert, and a phased sign workflow. Client-first, worker-packaged engines, honest limits. | 🟢 **in progress 2026-11-27** — six of seven live: `word-to-pdf`, `pdf-to-word`, `pdf-to-ppt`, `pdf-to-excel`, `html-to-pdf`, `convert-batch` (54 of 58; 1 declined) |
 
 **Redaction sub-phases** (detail in §20):
 
@@ -132,7 +132,7 @@ entry) sits on top of **P6.4 hardening over the new surface** plus the **landing
 P5 AI port (§23), the gap-closing pass (§23.7), the Phase 1-5 security review + `redactSecrets`
 hardening (§24), the P6.9 hardening interlude (§24.2), P6.1 Fill & Sign (§25.2), P6.2 REST API
 (§25.3) and P6.3 MCP server (§25.4) all still hold.
-**53 of 58 catalog entries live** (2 declined with a documented reason, §31.20; ten plain tools shipped 2026-10-20: `flip-pdf`, `watermark`,
+**54 of 58 catalog entries live** (1 declined with a documented reason, §31.20; ten plain tools shipped 2026-10-20: `flip-pdf`, `watermark`,
 `edit-metadata`, `remove-annotations`, `pdf-to-text`, `grayscale-pdf`, `resize-pdf`,
 `extract-images`, `split-by-size`, `flatten-pdf`; six more on 2026-10-21: `unlock-pdf`,
 `jpg-to-pdf`, `rename-pdf`, `bates-numbering`, `split-by-text`, `compress-pdf`; seven on
@@ -223,7 +223,7 @@ Do not relitigate these without a strong reason; each was researched and chosen.
 - **Reverse-engineering target:** Sejda ≈ ~40 tools across Merge / Split / Edit&Sign /
   Compress / Security / Convert / Other / Scans / Workflows. Free tier: 3 tasks/hr,
   200 pages, 50 MB. We mirror the catalog, URLs, and IA — but **no task quotas** for
-  in-browser work (limits instead, §4). Our own catalog is **58 entries** (53 live, 2 declined):
+  in-browser work (limits instead, §4). Our own catalog is **58 entries** (54 live, 1 declined):
   Sejda's set plus the disruption extras (AI, e-sign, API/MCP, workflows); every slug has a
   permanent page from day one, so a declined tool renders an honest "not built" decision page
   with the real blocker and the closest live alternative (§31.20).
@@ -301,7 +301,7 @@ pdfshush/
 │   ├── src/lib/job-pool.ts         bounded pool · timeout → terminate · zero-copy transfer
 │   ├── src/lib/client-capacity.ts  refuse-before-crash capacity checks
 │   ├── src/lib/editor-state.ts     editor document + snapshot undo/redo (P2)
-│   ├── src/tools/registry.ts       catalog: 58 entries (**53 live**, 2 declined), permanent /tools/:slug pages
+│   ├── src/tools/registry.ts       catalog: 58 entries (**54 live**, 1 declined), permanent /tools/:slug pages
 │   ├── src/components/editor/*     editor-toolbar · editor-page · editor-inspector (P2)
 │   └── src/components/tools/*      50 tool-body files
 │                                    + shared dropzone · job-progress · result-panel · tool-frame
@@ -758,6 +758,23 @@ never actually wired, and a stream with no error listener.*
 ---
 
 ## 8. Changelog
+
+- **2026-11-27 - Batch convert: a bounded queue with retry and one ZIP (53 → 54).**
+
+  **Only one-output, client-side conversions.** The target list is PDF → Word/Excel/PowerPoint/Text
+  and Word .docx → PDF. PDF → JPG is deliberately excluded: one PDF becomes many images, so a
+  one-output ZIP would either drop files or invent a naming scheme. Every engine import is dynamic,
+  so opening the batch page loads none of them.
+
+  **The queue is honest per file.** Two PDF conversions run at once; Word .docx rendering is one at
+  a time because the layout preview shares a DOM host. Each row has a phase, a percentage, a final
+  size or a named failure, and a Retry button. A failure never discards the successful outputs; the
+  ZIP contains exactly the done rows.
+
+  **Evidence.** `batch-plan.test.ts` pins the target list, extension guard, unique names and the
+  concurrency ceiling. `test:e2e:convert-batch` runs three good PDFs plus a corrupt one through
+  PDF → Word (3 done, 1 failed, Retry visible, ZIP has 3 .docx), then a generated .docx through
+  Word → PDF (ZIP has one `%PDF-` file). Catalogue: **58 entries, 54 live, 1 declined**.
 
 - **2026-11-27 - HTML to PDF: a server-rendered exception that says so (52 → 53).**
 

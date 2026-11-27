@@ -175,6 +175,8 @@ const LIVE = new Set([
   'pdf-to-excel',
   // Convert batch (2026-11-27): HTML rendered by Cloudflare Browser Run.
   'html-to-pdf',
+  // Automate batch (2026-11-27): queue over the live client-side conversions.
+  'convert-batch',
 ]);
 
 /**
@@ -252,6 +254,7 @@ const TOOL_NEXT: Record<string, string[]> = {
   'pdf-to-ppt': ['pdf-to-jpg', 'pdf-to-word', 'compress-pdf'],
   'pdf-to-excel': ['pdf-to-text', 'pdf-to-word', 'ocr-pdf'],
   'html-to-pdf': ['pdf-to-word', 'compress-pdf', 'merge-pdf'],
+  'convert-batch': ['pdf-to-word', 'word-to-pdf', 'batch-run'],
 };
 
 const tool = (

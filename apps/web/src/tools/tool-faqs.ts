@@ -1535,6 +1535,34 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
         'A4 with 12 mm margins by default. If the HTML sets an @page size, the renderer prefers that CSS page size.',
     },
   ],
+
+  'convert-batch': [
+    {
+      question: 'How do I convert many PDFs at once?',
+      answer:
+        'Pick a target such as PDF to Word, add up to 20 files, and press Convert. Each file is processed in the browser and the successful results download as one ZIP.',
+    },
+    {
+      question: 'What happens when one file fails?',
+      answer:
+        'That row turns red with the reason and a Retry button. Successful files are still in the ZIP, so one bad file does not discard the whole batch.',
+    },
+    {
+      question: 'How many files run at once?',
+      answer:
+        'Two PDF conversions run at a time. Word .docx to PDF renders one file at a time because the layout preview shares one DOM surface.',
+    },
+    {
+      question: 'Which conversions are included?',
+      answer:
+        'PDF to Word, PDF to Excel, PDF to PowerPoint, PDF to text, and Word .docx to PDF. Only live client-side conversions are listed; PDF to JPG is excluded because one PDF becomes many images.',
+    },
+    {
+      question: 'Are the files uploaded?',
+      answer:
+        'No. Every listed conversion runs in this browser tab; the ZIP is assembled locally. HTML to PDF is the separate upload tool and is not part of a batch.',
+    },
+  ],
 };
 
 /** The FAQ for a slug, or an empty list when the tool has not shipped yet. */

@@ -33,6 +33,7 @@ import { WatermarkTool } from '@/components/tools/watermark-tool';
 import { WordToPdfTool } from '@/components/tools/word-to-pdf-tool';
 import { BatesNumberingTool } from '@/components/tools/bates-numbering-tool';
 import { CompressPdfTool } from '@/components/tools/compress-pdf-tool';
+import { ConvertBatchTool } from '@/components/tools/convert-batch-tool';
 import { JpgToPdfTool } from '@/components/tools/jpg-to-pdf-tool';
 import { RenamePdfTool } from '@/components/tools/rename-pdf-tool';
 import { SplitByTextTool } from '@/components/tools/split-by-text-tool';
@@ -195,6 +196,8 @@ const LIVE_BODIES: Record<string, ComponentType> = {
   'pdf-to-excel': PdfToExcelTool,
   // Server-rendered batch: the HTML is uploaded to Browser Run, with a D1 cap.
   'html-to-pdf': HtmlToPdfTool,
+  // Automate batch: a bounded queue over the live client-side conversions.
+  'convert-batch': ConvertBatchTool,
 };
 
 export function ToolPage() {

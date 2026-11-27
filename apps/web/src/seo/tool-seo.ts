@@ -1105,6 +1105,25 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
     ],
     related: ['word-to-pdf', 'pdf-to-word', 'compress-pdf'],
   },
+
+  'convert-batch': {
+    title: 'Batch Convert PDFs Online Free – Word, Excel, PPT | PDFShush',
+    description:
+      "Batch convert PDFs to Word, Excel, PowerPoint or text in your browser. A bounded queue, per-file status, retry, and one ZIP download. No upload, no signup.",
+    h1: 'Batch Convert PDFs Online Free',
+    keywords: ['batch convert pdf', 'pdf batch converter', 'convert many pdfs', 'pdf to word batch'],
+    benefit: 'Run a conversion over a whole folder and download one ZIP.',
+    summary:
+      'Batch Convert runs the live client-side conversions over many files: PDF to Word, Excel, PowerPoint or text, and Word .docx to PDF. The queue is bounded at two conversions at once (one for Word rendering), every row shows its own status and a Retry button, and only successful files go into the ZIP. A failure is named, not dropped. Each file keeps the single-tool limits, so a 25 MB .docx or 100 MB PDF is still the per-file ceiling.',
+    audience:
+      'Teams converting a folder of invoices or reports, students turning a set of readings into Word, and anyone who would otherwise repeat the same tool twenty times.',
+    steps: [
+      'Pick a conversion target and add up to 20 matching files.',
+      'Convert; each row reports progress, success or a reason it failed.',
+      'Retry any failed file, then download the successful results as one ZIP.',
+    ],
+    related: ['pdf-to-word', 'word-to-pdf', 'batch-run'],
+  },
 };
 
 /** Fallback so a newly registered live tool still gets a usable page. */
