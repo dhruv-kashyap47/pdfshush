@@ -16,6 +16,7 @@ import { authRoutes } from './routes/auth.js';
 import { billingRoutes } from './routes/billing.js';
 import { htmlToPdfRoutes } from './routes/html-to-pdf.js';
 import { metaRoutes } from './routes/meta.js';
+import { signRoutes } from './routes/sign.js';
 import { sponsorRoutes } from './routes/sponsors.js';
 
 export const app = new Hono<AppEnv>();
@@ -24,6 +25,7 @@ export const app = new Hono<AppEnv>();
 // `/api/jobs/*`, `/api/v1/*` and friends. `/api/ai/chat` is a real route now.
 app.route('/', aiRoutes);
 app.route('/', htmlToPdfRoutes);
+app.route('/', signRoutes);
 app.route('/', metaRoutes);
 app.route('/', authRoutes);
 app.route('/', accountRoutes);

@@ -92,6 +92,34 @@
     }
   ],
 
+  // Sign-workflow storage. Create both once before the first deploy:
+  //   npx wrangler r2 bucket create pdfshush-documents
+  //   npx wrangler queues create pdfshush-sign-email
+  "r2_buckets": [
+    {
+      "binding": "DOCUMENTS",
+      "bucket_name": "pdfshush-documents"
+    }
+  ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "SIGN_EMAIL_QUEUE",
+        "queue": "pdfshush-sign-email"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "pdfshush-sign-email",
+        "max_batch_size": 10,
+        "max_retries": 3
+      }
+    ]
+  },
+  // Optional until a sending domain is onboarded. Sends are skipped and the
+  // sender gets copyable links when SIGN_FROM_EMAIL is empty.
+  "send_email": [{ "name": "EMAIL" }],
+
   "vars": {
     "WEB_ORIGIN": "https://pdfshush.com",
     // Must match the Google Cloud Console redirect URI byte for byte.
@@ -129,6 +157,14 @@
     // numbers together after measuring the account's real budget.
     "HTML_TO_PDF_DAILY_CAP": "60",
     "HTML_TO_PDF_IP_DAILY_CAP": "10",
+
+    // Sign workflow. Link TTL and retention are small on purpose; the Cron
+    // sweep deletes R2 objects and D1 rows at retention. Email is off until a
+    // sender domain is onboarded and SIGN_FROM_EMAIL is set.
+    "SIGN_LINK_TTL_DAYS": "14",
+    "SIGN_RETENTION_DAYS": "30",
+    "SIGN_DAILY_DOCS_PER_IP": "10",
+    "SIGN_MAX_DOC_BYTES": "20971520",
 
     // Billing. Dodo Payments is the merchant of record, so it owns tax and
     // receipts; this Worker only creates checkouts and verifies webhooks.

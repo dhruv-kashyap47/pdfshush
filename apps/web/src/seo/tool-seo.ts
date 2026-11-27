@@ -1014,7 +1014,7 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
   'word-to-pdf': {
     title: 'Word to PDF Converter Online Free – .docx | PDFShush',
     description:
-      "Convert Word .docx to PDF free in your browser. Word layout is rendered with bundled Carlito and Caladea metrics; text stays an image unless you add OCR. No upload.",
+      "Convert Word .docx to PDF in your browser. Word layout is rendered with bundled Carlito and Caladea metrics; text stays an image unless you add OCR. No upload.",
     h1: 'Word to PDF Converter Online Free',
     keywords: ['word to pdf', 'docx to pdf', 'convert word to pdf', 'docx to pdf online free'],
     benefit: 'Turn a .docx into a PDF with Word-shaped page breaks.',
@@ -1033,7 +1033,7 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
   'pdf-to-word': {
     title: 'PDF to Word Converter Online Free – .docx | PDFShush',
     description:
-      "Convert PDF to an editable Word .docx free in your browser. Headings, lists, bold and italic are rebuilt from the PDF reading order, with scanned pages flagged. No upload.",
+      "Convert PDF to a Word .docx free in your browser. Headings, lists, bold and italic are rebuilt from the PDF reading order, with scanned pages flagged.",
     h1: 'PDF to Word Converter Online Free',
     keywords: ['pdf to word', 'pdf to docx', 'convert pdf to word free', 'editable pdf to word'],
     benefit: 'Rebuild a PDF as an editable .docx with headings and lists.',
@@ -1090,7 +1090,7 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
   'html-to-pdf': {
     title: 'HTML to PDF Converter Online Free – Paste HTML | PDFShush',
     description:
-      "Render pasted or uploaded HTML to a print-ready PDF with Cloudflare Browser Run. A4 output, inline CSS and data images, a 512 KB cap and an honest upload notice.",
+      "Render pasted or uploaded HTML to a print-ready PDF with Cloudflare Browser Run. A4 output, inline CSS, data images, a 512 KB cap, an honest upload notice.",
     h1: 'HTML to PDF Converter Online Free',
     keywords: ['html to pdf', 'convert html to pdf', 'html to pdf online', 'html file to pdf'],
     benefit: 'Render HTML into a print-ready PDF.',
@@ -1123,6 +1123,25 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
       'Retry any failed file, then download the successful results as one ZIP.',
     ],
     related: ['pdf-to-word', 'word-to-pdf', 'batch-run'],
+  },
+
+  'sign-workflow': {
+    title: 'Send a PDF for Signature Online Free (No Signup) | PDFShush',
+    description:
+      "Send a PDF for signature free. Place fields, share unique expiring links, and get a sealed PDF with a timestamped audit trail. Stored briefly and then deleted.",
+    h1: 'Send a PDF for Signature Online Free',
+    keywords: ['send pdf for signature', 'esign pdf free', 'collect signatures online', 'sign pdf link'],
+    benefit: 'Collect signatures through expiring links, then seal the PDF.',
+    summary:
+      'Sign & route sends one PDF to several signers in parallel. You place the signature fields, and each signer gets a unique link that expires in 14 days. Signers draw in the browser; the PDF and signature images are stored in Cloudflare R2, and state plus a timestamped, hashed-IP audit trail live in D1. When everyone has signed, the sender seals the final PDF in the browser worker and uploads it back. Documents are deleted 30 days after sending, or sooner if you void them. This is not a certificate-authority signature.',
+    audience:
+      'Freelancers getting a contract signed, small teams collecting approval on a quote, and anyone who needs a record of who signed and when without a subscription.',
+    steps: [
+      'Upload a PDF and place a signature field for each signer.',
+      'Share the unique links; signers review the pages and sign in the browser.',
+      'When everyone has signed, seal the PDF and download the audited copy.',
+    ],
+    related: ['fill-sign', 'signature', 'convert-batch'],
   },
 };
 

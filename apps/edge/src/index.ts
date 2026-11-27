@@ -21,6 +21,8 @@ import { D1BillingStore } from './db/billing-store.js';
 import { D1SponsorStore } from './db/sponsor-store.js';
 import { downgradeLapsed } from './billing/entitlements.js';
 import { app } from './app.js';
+import { cronSign, handleSignQueue } from './sign/email.js';
+import type { MessageBatch } from './env.js';
 
 /** `/api`, `/api/`, `/API/health` — the eight spellings the asset router sees. */
 function isApiPath(pathname: string): boolean {
@@ -43,16 +45,22 @@ export default {
     ctx.waitUntil(
       (async () => {
         const now = Date.now();
-        const [auth, sponsors, drafts, events, accounts] = await Promise.all([
+        const [auth, sponsors, drafts, events, accounts, sign] = await Promise.all([
           new D1AuthStore(env.DB).purgeExpired(now),
           new D1SponsorStore(env.DB).expireDue(),
           new D1SponsorStore(env.DB).purgeDrafts(),
           new D1BillingStore(env.DB).purgeEvents(),
           downgradeLapsed(env.DB, now),
           env.DB.prepare(`DELETE FROM quota_counters WHERE expires_at <= ?`).bind(now).run(),
+          cronSign(env, now),
         ]);
-        console.log('purged expired rows', { auth, sponsors, drafts, events, accounts });
+        console.log('purged expired rows', { auth, sponsors, drafts, events, accounts, sign });
       })().catch((error: unknown) => console.error('purge failed', error)),
     );
+  },
+
+  /** Queue consumer for sign-workflow email jobs. */
+  async queue(batch: MessageBatch<{ outboxId: string }>, env: Env): Promise<void> {
+    await handleSignQueue(batch, env);
   },
 };

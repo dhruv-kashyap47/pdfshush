@@ -43,3 +43,10 @@ CLOUDFLARE_ACCOUNT_ID=
 BROWSER_RUN_API_TOKEN=
 # Local-only override for E2E tests that point at a mock renderer.
 # BROWSER_RUN_API_BASE=http://127.0.0.1:8790
+
+# Sign workflow (optional). R2 and the queue are local emulated bindings; D1
+# migrations create the tables. Email stays off until SIGN_FROM_EMAIL names a
+# verified sender domain. Generate SIGN_TOKEN_KEY with:
+#   openssl rand -hex 32
+# SIGN_FROM_EMAIL=sign@pdfshush.com
+# SIGN_TOKEN_KEY=

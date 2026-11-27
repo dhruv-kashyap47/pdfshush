@@ -37,6 +37,47 @@ export interface AssetBinding {
   fetch(request: Request): Promise<Response>;
 }
 
+/** The R2 surface used by the sign workflow. */
+export interface R2ObjectBody {
+  body: ReadableStream | null;
+  arrayBuffer(): Promise<ArrayBuffer>;
+  size: number;
+}
+export interface R2Bucket {
+  put(
+    key: string,
+    value: ArrayBuffer | Uint8Array | string | ReadableStream,
+    options?: { httpMetadata?: { contentType?: string } },
+  ): Promise<unknown>;
+  get(key: string): Promise<R2ObjectBody | null>;
+  delete(key: string | string[]): Promise<void>;
+}
+
+/** A queue producer/consumer, structurally typed. */
+export interface Queue<T> {
+  send(message: T, options?: { delaySeconds?: number }): Promise<void>;
+}
+export interface QueueMessage<T> {
+  body: T;
+  ack(): void;
+  retry(options?: { delaySeconds?: number }): void;
+}
+export interface MessageBatch<T> {
+  queue: string;
+  messages: QueueMessage<T>[];
+}
+
+/** Email Service binding. Absent until a sender domain is onboarded. */
+export interface SendEmail {
+  send(message: {
+    to: string | { email: string; name: string } | Array<string | { email: string; name: string }>;
+    from: string | { email: string; name: string };
+    subject: string;
+    html?: string;
+    text?: string;
+  }): Promise<{ messageId: string }>;
+}
+
 export interface ExecutionContextLike {
   waitUntil(promise: Promise<unknown>): void;
   passThroughOnException(): void;
@@ -105,4 +146,25 @@ export interface Env {
   HTML_TO_PDF_DAILY_CAP?: string;
   /** Attempts per IP per UTC day. Bounds one visitor after the 10s burst. */
   HTML_TO_PDF_IP_DAILY_CAP?: string;
+
+  /**
+   * Sign workflow. R2 stores the original, signatures and sealed file; D1
+   * stores state and the audit trail. The queue and email binding are optional:
+   * without them the sender still gets copyable links.
+   */
+  DOCUMENTS?: R2Bucket;
+  SIGN_EMAIL_QUEUE?: Queue<{ outboxId: string }>;
+  EMAIL?: SendEmail;
+  /** A verified sender address, e.g. `sign@pdfshush.com`. */
+  SIGN_FROM_EMAIL?: string;
+  /** 64 hex chars (32 bytes) for AES-GCM at-rest token encryption. */
+  SIGN_TOKEN_KEY?: string;
+  /** Days a signing link stays live. Default 14. */
+  SIGN_LINK_TTL_DAYS?: string;
+  /** Days the document and signatures are kept after sending. Default 30. */
+  SIGN_RETENTION_DAYS?: string;
+  /** New documents accepted per IP per UTC day. Default 10. */
+  SIGN_DAILY_DOCS_PER_IP?: string;
+  /** Hard upload ceiling, in bytes. Default 20 MB. */
+  SIGN_MAX_DOC_BYTES?: string;
 }

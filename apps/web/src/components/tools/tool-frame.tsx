@@ -36,6 +36,10 @@ const REMOTE_TRUST: Record<string, { label: string; body: string }> = {
     label: 'The HTML is uploaded for rendering.',
     body: 'Cloudflare Browser Run renders the HTML on a server because a print engine needs a real browser. The HTML is sent for that one conversion and is not stored by pdfshush; remote assets are blocked.',
   },
+  'sign-workflow': {
+    label: 'The document and signatures are stored.',
+    body: 'The PDF lives in Cloudflare R2 and the audit trail in D1 until the retention window deletes both. Signing links are unique and expiring; the sender holds the workspace key in this browser.',
+  },
 };
 
 interface ToolFrameProps {

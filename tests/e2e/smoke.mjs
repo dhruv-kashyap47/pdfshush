@@ -1067,10 +1067,13 @@ async function main() {
 
   /* 17. Planned tool page + 404 */
   console.log('\n17. Routing');
-  // A slug that is still planned; the batch tools now render their real UI, so
-  // the placeholder check must point at something the catalog has not shipped.
+  // Every catalog slug is now live; keep the 404 check and assert that a real
+  // tool page no longer shows the old placeholder.
   await page.goto(`${BASE}/tools/pdf-to-word`, { waitUntil: 'networkidle' });
-  check('coming-soon tool page renders', await page.getByText('Coming soon').first().isVisible());
+  check(
+    'no catalog entry is a coming-soon placeholder',
+    (await page.getByText('Coming soon').count()) === 0,
+  );
   await page.goto(`${BASE}/tools/does-not-exist`, { waitUntil: 'networkidle' });
   check('404 page renders', await page.getByText('This page went missing').isVisible());
 
@@ -1156,7 +1159,7 @@ async function main() {
   } else {
     check(
       'accounts-off page says so instead of offering a dead sign-in',
-      await page.getByText(/Accounts are not enabled here/i).isVisible(),
+      await page.getByText(/no account system/i).first().isVisible(),
     );
     check(
       'accounts-off page still explains local history',

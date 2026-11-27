@@ -63,6 +63,8 @@ export const JOB_SLUGS = [
   'ocr',
   // Sprint 6: append an invisible text layer without rebuilding pages.
   'ocr-text-layer',
+  // Sign workflow (2026-11-27).
+  'seal-signatures',
 ] as const;
 
 export type JobSlugLiteral = (typeof JOB_SLUGS)[number];

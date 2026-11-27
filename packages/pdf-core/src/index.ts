@@ -318,6 +318,16 @@ export type {
   OcrTextLayerJobOutput,
   OcrTextLayerJobOptions,
 } from './jobs/ocrTextLayer.job.js';
+export { sealSignaturesJob } from './jobs/sealSignatures.job.js';
+export type {
+  SealSignaturesInput,
+  SealSignaturesOptions,
+  SealSignaturesOutput,
+  SealSignaturePlacement,
+  SealAudit,
+  SealAuditEvent,
+  SealAuditSigner,
+} from './jobs/sealSignatures.job.js';
 export { resizeJob } from './jobs/resize.job.js';
 export type { ResizeJobInput, ResizeJobOutput, ResizeJobOptions } from './jobs/resize.job.js';
 export { imagesJob } from './jobs/images.job.js';

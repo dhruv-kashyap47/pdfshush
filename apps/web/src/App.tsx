@@ -69,6 +69,7 @@ const SponsorPage = lazy(() =>
 const PricingPage = lazy(() =>
   import('@/pages/pricing').then((module) => ({ default: module.PricingPage })),
 );
+const SignPage = lazy(() => import('@/pages/sign').then((module) => ({ default: module.SignPage })));
 
 function ToolPageFallback() {
   return (
@@ -286,6 +287,14 @@ const router = createBrowserRouter([
         ),
       },
       { path: 'account', element: <AccountPage /> },
+      {
+        path: 'sign/:token',
+        element: (
+          <Suspense fallback={<PageFallback />}>
+            <SignPage />
+          </Suspense>
+        ),
+      },
       /*
        * Guides. Static segments rank above the `:slug` keyword-guide route
        * below, so /guides is never treated as a landing page.

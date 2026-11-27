@@ -48,6 +48,7 @@ import { ImageEditorTool } from '@/components/tools/image-editor-tool';
 import { CreateFormsTool } from '@/components/tools/create-forms-tool';
 import { CreateBookmarksTool } from '@/components/tools/create-bookmarks-tool';
 import { SignatureTool } from '@/components/tools/signature-tool';
+import { SignWorkflowTool } from '@/components/tools/sign-workflow-tool';
 import { ToolFrame } from '@/components/tools/tool-frame';
 import { ToolCard } from '@/components/landing/tool-card';
 import { Button } from '@/components/ui/button';
@@ -198,6 +199,8 @@ const LIVE_BODIES: Record<string, ComponentType> = {
   'html-to-pdf': HtmlToPdfTool,
   // Automate batch: a bounded queue over the live client-side conversions.
   'convert-batch': ConvertBatchTool,
+  // Sign workflow (2026-11-27): D1 + R2 + queue/cron, sealed in the worker.
+  'sign-workflow': SignWorkflowTool,
 };
 
 export function ToolPage() {

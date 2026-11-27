@@ -1,0 +1,372 @@
+/**
+ * Sign workflow at the HTTP boundary.
+ *
+ * Real D1 schema, in-memory R2 and a stubbed Email binding. The test follows one
+ * document from upload to signature to sealed download, then exercises decline,
+ * expiry, the create cap and retention.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { app } from '../src/app.js';
+import { cronSign, deliverOutbox, handleSignQueue } from '../src/sign/email.js';
+import type { Env, R2Bucket, R2ObjectBody, SendEmail } from '../src/env.js';
+import { TestD1 } from './support/db.js';
+import { ORIGIN, executionContext, testEnv } from './support/env.js';
+
+const PDF = new TextEncoder().encode('%PDF-1.7\nsign fixture\n%%EOF\n');
+const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+const OWNER = 'owner_fixture_token_abcdefghijklmnop';
+
+class TestR2 implements R2Bucket {
+  readonly objects = new Map<string, Uint8Array>();
+  async put(key: string, value: ArrayBuffer | Uint8Array | string | ReadableStream) {
+    const bytes =
+      typeof value === 'string'
+        ? new TextEncoder().encode(value)
+        : value instanceof Uint8Array
+          ? new Uint8Array(value)
+          : value instanceof ArrayBuffer
+            ? new Uint8Array(value)
+            : new Uint8Array(await new Response(value).arrayBuffer());
+    this.objects.set(key, bytes);
+  }
+  async get(key: string): Promise<R2ObjectBody | null> {
+    const bytes = this.objects.get(key);
+    if (!bytes) return null;
+    return {
+      body: new Response(bytes).body,
+      arrayBuffer: async () => bytes.slice().buffer,
+      size: bytes.byteLength,
+    };
+  }
+  async delete(key: string | string[]) {
+    for (const entry of Array.isArray(key) ? key : [key]) this.objects.delete(entry);
+  }
+}
+
+let db: TestD1;
+let r2: TestR2;
+let env: Env;
+
+beforeEach(() => {
+  db = new TestD1();
+  r2 = new TestR2();
+  env = testEnv(db, {
+    DOCUMENTS: r2,
+    SIGN_TOKEN_KEY: 'a'.repeat(64),
+    SIGN_LINK_TTL_DAYS: '14',
+    SIGN_RETENTION_DAYS: '30',
+    SIGN_DAILY_DOCS_PER_IP: '10',
+  }) as Env;
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function fileForm(overrides: Record<string, string> = {}): FormData {
+  const form = new FormData();
+  form.set('file', new File([PDF], 'contract.pdf', { type: 'application/pdf' }));
+  form.set('title', 'Consulting agreement');
+  form.set('pageCount', '2');
+  form.set('documentHash', 'b'.repeat(64));
+  form.set('signers', JSON.stringify([{ name: 'Ada', email: 'ada@example.test' }, { name: 'Grace' }]));
+  form.set(
+    'fields',
+    JSON.stringify([
+      { signerIndex: 0, pageIndex: 0, x: 0.6, y: 0.8, width: 0.25, height: 0.08 },
+      { signerIndex: 1, pageIndex: 1, x: 0.6, y: 0.8, width: 0.25, height: 0.08 },
+    ]),
+  );
+  for (const [key, value] of Object.entries(overrides)) form.set(key, value);
+  return form;
+}
+
+async function createDocument(
+  overrides: Record<string, string> = {},
+  options: { owner?: string; ip?: string; targetEnv?: Env } = {},
+): Promise<Response> {
+  return app.fetch(
+    new Request(`${ORIGIN}/api/sign/documents`, {
+      method: 'POST',
+      headers: {
+        origin: ORIGIN,
+        'x-sign-owner': options.owner ?? OWNER,
+        'cf-connecting-ip': options.ip ?? '203.0.113.20',
+      },
+      body: fileForm(overrides),
+    }),
+    (options.targetEnv ?? env) as never,
+    executionContext as never,
+  );
+}
+
+async function createdDocument(): Promise<{
+  id: string;
+  links: { id: string; name: string; email: string | null; link: string }[];
+}> {
+  const response = await createDocument();
+  expect(response.status).toBe(201);
+  return (await response.json()) as {
+    id: string;
+    links: { id: string; name: string; email: string | null; link: string }[];
+  };
+}
+
+function tokenFrom(link: string): string {
+  return link.slice(link.lastIndexOf('/') + 1);
+}
+
+function ownerHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return { origin: ORIGIN, 'x-sign-owner': OWNER, ...extra };
+}
+
+describe('sign workflow', () => {
+  it('uploads, signs, bundles and seals a document', async () => {
+    const created = await createDocument();
+    expect(created.status).toBe(201);
+    const payload = (await created.json()) as {
+      id: string;
+      emailConfigured: boolean;
+      signers: { id: string; name: string; email: string | null; link: string }[];
+    };
+    expect(payload.emailConfigured).toBe(false);
+    expect(payload.signers).toHaveLength(2);
+    expect(payload.signers[0]!.link).toContain('/sign/');
+
+    const docId = payload.id;
+    const row = db.get<{ owner_key: string; status: string; document_hash: string }>(
+      'SELECT owner_key, status, document_hash FROM sign_documents WHERE id = ?',
+      docId,
+    );
+    expect(row?.owner_key).not.toBe(OWNER);
+    expect(row?.status).toBe('sent');
+    expect(row?.document_hash).toBe('b'.repeat(64));
+
+    const token = tokenFrom(payload.signers[0]!.link);
+    const signerRow = db.get<{ token_hash: string; token_enc: string }>(
+      'SELECT token_hash, token_enc FROM sign_signers WHERE id = ?',
+      payload.signers[0]!.id,
+    );
+    expect(signerRow?.token_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(signerRow?.token_hash).not.toBe(token);
+    expect(signerRow?.token_enc.length).toBeGreaterThan(20);
+
+    const session = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/session/${token}`, {
+        headers: { 'cf-connecting-ip': '198.51.100.9' },
+      }),
+      env as never,
+      executionContext as never,
+    );
+    expect(session.status).toBe(200);
+    const sessionBody = (await session.json()) as {
+      canSign: boolean;
+      fields: unknown[];
+      document: { status: string };
+    };
+    expect(sessionBody.canSign).toBe(true);
+    expect(sessionBody.fields).toHaveLength(1);
+    expect(sessionBody.document.status).toBe('sent');
+
+    const signed = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/session/${token}/sign`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, 'content-type': 'application/json' },
+        body: JSON.stringify({ signaturePng: Buffer.from(PNG).toString('base64') }),
+      }),
+      env as never,
+      executionContext as never,
+    );
+    expect(signed.status).toBe(200);
+    expect(((await signed.json()) as { allSigned: boolean }).allSigned).toBe(false);
+
+    const secondToken = tokenFrom(payload.signers[1]!.link);
+    const second = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/session/${secondToken}/sign`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, 'content-type': 'application/json' },
+        body: JSON.stringify({ signaturePng: Buffer.from(PNG).toString('base64') }),
+      }),
+      env as never,
+      executionContext as never,
+    );
+    expect(second.status).toBe(200);
+    expect(((await second.json()) as { allSigned: boolean }).allSigned).toBe(true);
+
+    const bundle = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/documents/${docId}/signatures`, {
+        headers: ownerHeaders(),
+      }),
+      env as never,
+      executionContext as never,
+    );
+    expect(bundle.status).toBe(200);
+    const bundleBody = (await bundle.json()) as {
+      signatures: { signerId: string; pngBase64: string }[];
+      fields: unknown[];
+      events: { kind: string }[];
+    };
+    expect(bundleBody.signatures).toHaveLength(2);
+    expect(bundleBody.signatures[0]!.pngBase64.length).toBeGreaterThan(5);
+    expect(bundleBody.events.map((event) => event.kind)).toContain('signed');
+
+    const sealed = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/documents/${docId}/sealed`, {
+        method: 'PUT',
+        headers: {
+          ...ownerHeaders(),
+          'content-type': 'application/pdf',
+          'x-sealed-hash': 'c'.repeat(64),
+        },
+        body: PDF,
+      }),
+      env as never,
+      executionContext as never,
+    );
+    expect(sealed.status).toBe(200);
+
+    const ownerDownload = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/documents/${docId}/sealed`, { headers: ownerHeaders() }),
+      env as never,
+      executionContext as never,
+    );
+    expect(ownerDownload.status).toBe(200);
+    expect(new TextDecoder().decode(new Uint8Array(await ownerDownload.arrayBuffer()).subarray(0, 5))).toBe('%PDF-');
+
+    const signerDownload = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/session/${token}/sealed`),
+      env as never,
+      executionContext as never,
+    );
+    expect(signerDownload.status).toBe(200);
+  });
+
+  it('records a decline and closes the request', async () => {
+    const created = (await (await createDocument()).json()) as {
+      id: string;
+      signers: { link: string }[];
+    };
+    const token = tokenFrom(created.signers[0]!.link);
+    const declined = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/session/${token}/decline`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, 'content-type': 'application/json' },
+        body: JSON.stringify({ reason: 'Wrong amount' }),
+      }),
+      env as never,
+      executionContext as never,
+    );
+    expect(declined.status).toBe(200);
+    const status = db.get<{ status: string }>('SELECT status FROM sign_documents WHERE id = ?', created.id);
+    expect(status?.status).toBe('declined');
+    const second = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/session/${tokenFrom(created.signers[1]!.link)}/sign`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, 'content-type': 'application/json' },
+        body: JSON.stringify({ signaturePng: Buffer.from(PNG).toString('base64') }),
+      }),
+      env as never,
+      executionContext as never,
+    );
+    expect(second.status).toBe(409);
+  });
+
+  it('voids a sent document and refuses the signer afterwards', async () => {
+    const created = (await (await createDocument()).json()) as {
+      id: string;
+      signers: { link: string }[];
+    };
+    const voided = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/documents/${created.id}/void`, {
+        method: 'POST',
+        headers: { ...ownerHeaders(), 'content-type': 'application/json' },
+        body: JSON.stringify({ reason: 'Sent to the wrong person' }),
+      }),
+      env as never,
+      executionContext as never,
+    );
+    expect(voided.status).toBe(200);
+    const token = tokenFrom(created.signers[0]!.link);
+    const session = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/session/${token}`),
+      env as never,
+      executionContext as never,
+    );
+    expect(session.status).toBe(410);
+  });
+
+  it('expires a link by its own clock', async () => {
+    const created = (await (await createDocument()).json()) as {
+      id: string;
+      signers: { link: string }[];
+    };
+    db.sqlite.prepare('UPDATE sign_documents SET expires_at = 0 WHERE id = ?').run(created.id);
+    const session = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/session/${tokenFrom(created.signers[0]!.link)}`),
+      env as never,
+      executionContext as never,
+    );
+    expect(session.status).toBe(410);
+    expect(((await session.json()) as { code: string }).code).toBe('link_expired');
+  });
+
+  it('enforces the per-IP create cap', async () => {
+    env = testEnv(db, { DOCUMENTS: r2, SIGN_DAILY_DOCS_PER_IP: '1' }) as Env;
+    expect((await createDocument({}, { ip: '203.0.113.30' })).status).toBe(201);
+    const second = await createDocument({}, { ip: '203.0.113.30' });
+    expect(second.status).toBe(429);
+    expect(((await second.json()) as { code: string }).code).toBe('sign_daily_quota');
+  });
+
+  it('deletes retained files from R2 and D1', async () => {
+    const created = (await (await createDocument()).json()) as { id: string };
+    expect(r2.objects.size).toBe(1);
+    db.sqlite.prepare('UPDATE sign_documents SET retention_until = 0 WHERE id = ?').run(created.id);
+    const result = await cronSign(env, Date.now());
+    expect(result.purged).toBe(1);
+    expect(r2.objects.size).toBe(0);
+    expect(db.get('SELECT id FROM sign_documents WHERE id = ?', created.id)).toBeUndefined();
+  });
+
+  it('sends email through the queue when a sender is configured', async () => {
+    const send = vi.fn(async () => ({ messageId: 'mail_1' }));
+    const email: SendEmail = { send };
+    const queueSend = vi.fn(async () => undefined);
+    env = testEnv(db, {
+      DOCUMENTS: r2,
+      EMAIL: email,
+      SIGN_FROM_EMAIL: 'sign@pdfshush.test',
+      SIGN_EMAIL_QUEUE: { send: queueSend },
+    }) as Env;
+    const created = (await (await createDocument()).json()) as { id: string };
+    expect(queueSend).toHaveBeenCalled();
+    const outbox = db.get<{ id: string; payload: string }>(
+      'SELECT id, payload FROM sign_outbox WHERE document_id = ? LIMIT 1',
+      created.id,
+    );
+    expect(outbox?.payload).toContain('/sign/');
+
+    const message = { body: { outboxId: outbox!.id }, ack: vi.fn(), retry: vi.fn() };
+    await handleSignQueue({ queue: 'q', messages: [message] }, env);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(message.ack).toHaveBeenCalled();
+    expect(((send.mock.calls[0] as unknown[])[0] as { subject: string }).subject).toContain('Signature requested');
+  });
+
+  it('marks an outbox row as skipped when email is not configured', async () => {
+    const created = (await (await createDocument()).json()) as { id: string };
+    const outbox = db.get<{ id: string }>(
+      'SELECT id FROM sign_outbox WHERE document_id = ? LIMIT 1',
+      created.id,
+    );
+    expect(await deliverOutbox(env, outbox!.id)).toBe('skipped');
+    const row = db.get<{ last_error: string; sent_at: number | null }>(
+      'SELECT last_error, sent_at FROM sign_outbox WHERE id = ?',
+      outbox!.id,
+    );
+    expect(row?.last_error).toBe('email_not_configured');
+    expect(row?.sent_at).toBeNull();
+  });
+});

@@ -34,6 +34,7 @@ import { redactJob } from './redact.job.js';
 import { renameJob } from './rename.job.js';
 import { repairJob } from './repair.job.js';
 import { resizeJob } from './resize.job.js';
+import { sealSignaturesJob } from './sealSignatures.job.js';
 import { splitByBookmarksJob } from './splitByBookmarks.job.js';
 import { splitByPagesJob } from './splitByPages.job.js';
 import { splitBySizeJob } from './splitBySize.job.js';
@@ -101,6 +102,8 @@ export const JOBS = {
   [ocrJob.slug]: ocrJob as AnyJob,
   // Editor text-layer OCR: appends invisible text without rebuilding pages.
   [ocrTextLayerJob.slug]: ocrTextLayerJob as AnyJob,
+  // Sign workflow (2026-11-27): signatures plus an audit page, worker-side.
+  [sealSignaturesJob.slug]: sealSignaturesJob as AnyJob,
 } satisfies Record<string, AnyJob>;
 
 export type JobSlug = keyof typeof JOBS;

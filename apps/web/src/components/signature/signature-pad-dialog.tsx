@@ -74,6 +74,8 @@ export interface SignaturePadDialogProps {
    * "Save & download" action.
    */
   onSaved?: (record: SignatureAssetRecord, intent: { download: boolean }) => void;
+  /** Override the dialog's "nothing is uploaded" note when the caller uploads. */
+  privacyNote?: string;
 }
 
 const INK = '#16181d';
@@ -184,6 +186,7 @@ export function SignaturePadDialog({
   mode,
   onUse,
   onSaved,
+  privacyNote,
 }: SignaturePadDialogProps) {
   const [tab, setTab] = useState<Tab>('draw');
   const [pen, setPen] = useState<string>(INK);
@@ -621,7 +624,8 @@ export function SignaturePadDialog({
             {mode === 'insert' ? 'Add your signature' : 'Create a signature'}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            Create a signature that stays on this device; nothing is uploaded.
+            {privacyNote ??
+              'Create a signature that stays on this device; nothing is uploaded.'}
           </DialogDescription>
         </div>
 

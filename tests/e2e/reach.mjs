@@ -140,7 +140,7 @@ check(
   `${sitemapUrls.length} URLs`,
 );
 
-const declined = [
+const newlyLive = [
   'pdf-to-word',
   'pdf-to-excel',
   'pdf-to-ppt',
@@ -149,15 +149,19 @@ const declined = [
   'sign-workflow',
   'convert-batch',
 ];
-for (const slug of declined) {
+for (const slug of newlyLive) {
   const route = `/tools/${slug}`;
   const page = await text(route);
   if (page.status !== 200) {
-    check(`${route} exists as an honest coming-soon page`, false, `HTTP ${page.status}`);
+    check(`${route} renders`, false, `HTTP ${page.status}`);
     continue;
   }
   const robotsMeta = first(page.body, /<meta name="robots" content="([^"]+)"/);
-  check(`${route} is not indexed while unbuilt`, robotsMeta?.includes('noindex') === true, robotsMeta ?? 'missing');
+  check(
+    `${route} is indexable now that it shipped`,
+    robotsMeta?.includes('noindex') !== true,
+    robotsMeta ?? 'missing',
+  );
 }
 
 const archivedTools = ['workflows', 'api', 'mcp'];

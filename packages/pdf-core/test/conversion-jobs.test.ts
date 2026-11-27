@@ -9,7 +9,8 @@
 import { describe, expect, test } from 'vitest';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { pageImagesJob } from '../src/jobs/pageImages.job.js';
-import { testContext } from './fixtures.js';
+import { sealSignaturesJob } from '../src/jobs/sealSignatures.job.js';
+import { testContext, makeFixturePdf } from './fixtures.js';
 import { encodePng } from './png.js';
 
 function png(width: number, height: number): Uint8Array {
@@ -81,6 +82,67 @@ describe('page-images-to-pdf', () => {
         { name: 'b.png', data: new Uint8Array() },
       ],
       options: { pages: [{ widthPt: 100, heightPt: 100 }] },
+    });
+    expect(verdict.ok).toBe(false);
+  });
+});
+
+describe('seal-signatures', () => {
+  test('draws each signature and appends one audit page', async () => {
+    const pdf = await makeFixturePdf({ pages: 2 });
+    const signature = encodePng(20, 10, []);
+    const result = await sealSignaturesJob.run(
+      {
+        files: [
+          { name: 'contract.pdf', data: pdf },
+          { name: 'ada.png', data: signature },
+          { name: 'grace.png', data: signature },
+        ],
+        options: {
+          signatures: [
+            { fileIndex: 1, pageIndex: 0, x: 0.6, y: 0.8, width: 0.25, height: 0.08 },
+            { fileIndex: 2, pageIndex: 1, x: 0.5, y: 0.82, width: 0.3, height: 0.08 },
+          ],
+          audit: {
+            title: 'Consulting agreement',
+            documentId: 'doc_fixture',
+            originalHash: 'b'.repeat(64),
+            sealedAt: Date.UTC(2026, 10, 27, 12, 0, 0),
+            expiresAt: Date.UTC(2026, 11, 11, 12, 0, 0),
+            signers: [
+              { name: 'Ada', email: 'ada@example.test', signedAt: Date.UTC(2026, 10, 27, 11, 0, 0), ipHash: 'a'.repeat(64) },
+              { name: 'Grace', signedAt: Date.UTC(2026, 10, 27, 11, 30, 0) },
+            ],
+            events: [
+              { kind: 'created', at: Date.UTC(2026, 10, 27, 10, 0, 0) },
+              { kind: 'signed', at: Date.UTC(2026, 10, 27, 11, 0, 0), ipHash: 'a'.repeat(64) },
+            ],
+          },
+        },
+      },
+      testContext(),
+    );
+
+    expect(result.signatureCount).toBe(2);
+    expect(result.auditPageAdded).toBe(true);
+    expect(result.pageCount).toBe(3);
+    const opened = await PDFDocument.load(result.data);
+    expect(opened.getPageCount()).toBe(3);
+    // The two-page source plus the A4 audit page.
+    const audit = opened.getPage(2).getSize();
+    expect(audit.width).toBeCloseTo(595.28, 1);
+    expect(audit.height).toBeCloseTo(841.89, 1);
+  });
+
+  test('refuses a placement outside the page', () => {
+    const verdict = sealSignaturesJob.validate({
+      files: [
+        { name: 'a.pdf', data: new Uint8Array() },
+        { name: 'a.png', data: new Uint8Array() },
+      ],
+      options: {
+        signatures: [{ fileIndex: 1, pageIndex: 0, x: 0.9, y: 0.9, width: 0.3, height: 0.1 }],
+      },
     });
     expect(verdict.ok).toBe(false);
   });

@@ -177,6 +177,8 @@ const LIVE = new Set([
   'html-to-pdf',
   // Automate batch (2026-11-27): queue over the live client-side conversions.
   'convert-batch',
+  // Sign workflow (2026-11-27): D1 state, R2 documents, audit trail.
+  'sign-workflow',
 ]);
 
 /**
@@ -255,6 +257,7 @@ const TOOL_NEXT: Record<string, string[]> = {
   'pdf-to-excel': ['pdf-to-text', 'pdf-to-word', 'ocr-pdf'],
   'html-to-pdf': ['pdf-to-word', 'compress-pdf', 'merge-pdf'],
   'convert-batch': ['pdf-to-word', 'word-to-pdf', 'batch-run'],
+  'sign-workflow': ['fill-sign', 'signature', 'convert-batch'],
 };
 
 const tool = (
