@@ -760,6 +760,28 @@ never actually wired, and a stream with no error listener.*
 
 ## 8. Changelog
 
+- **2026-11-27 - Deploy-readiness pass: sign/HTML hardening, runbook, staging parity.**
+
+  **Sign races and sealing.** Sign/void/decline are now conditional D1 batches: a sign request that
+  read `sent` cannot resurrect a document voided before the body arrived, and two concurrent signers
+  both land. Sealing is one-way (a different hash on a sealed document is `409 sealed_mismatch`),
+  uses a per-hash R2 key, and the dashboard verifies the original's SHA-256 before sealing. Signature
+  PNGs use per-attempt keys written to `sign_signers.signature_key` (migration `0008`), so a replay
+  cannot overwrite an accepted signature. IP hashes are peppered with `SIGN_TOKEN_KEY`. New tests cover
+  the void race, concurrent signers, replay key stability, sealed overwrite, owner IDOR, cross-origin
+  sign and IP pepper.
+
+  **HTML sanitizer.** Removed every user `<meta>` (an entity-encoded `re&#102;resh` bypassed the old
+  pattern), stripped external `href`/`xlink:href`, mixed `srcset` candidates, `@import` and external
+  CSS `url()`, and injects UTF-8 + CSP. Added concurrent global-cap and per-IP-cap tests plus provider
+  error-body and origin tests.
+
+  **UI.** Advisory warning panels on the seven new pages and the shared “Worth knowing” list were
+  removed at the owner's request; limits stay in the FAQ/trust line, and functional/privacy disclosures
+  remain. Deployment and staging-parity docs: `docs/DEPLOY-SEVEN-TOOLS.md`,
+  `docs/STAGING-PARITY.md`. Local miniflare Cron was exercised for real: retention removed 4 R2 blobs
+  and the D1 row; expiry moved a sent document to `expired`.
+
 - **2026-11-27 - Sign & route: D1 + R2 + Queues/Cron, sealed in the worker (54 → 55).**
 
   **The last declined slug, and the only multi-party tool.** A sender uploads one PDF, places
