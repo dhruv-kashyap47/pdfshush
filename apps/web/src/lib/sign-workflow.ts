@@ -67,6 +67,7 @@ export interface SignDocumentDetail {
   }[];
   fields: SignField[];
   events: SignEvent[];
+  auditChain: SignAuditChain;
   pendingLinks: { outboxId: string; signerId: string | null; name?: string; link?: string; lastError?: string }[];
   emailConfigured: boolean;
 }
@@ -91,6 +92,19 @@ export interface SignEvent {
   ip_hash: string | null;
   detail: string | null;
   document_hash: string | null;
+  /** Null for rows written before chaining, or while no key was configured. */
+  prev_hash?: string | null;
+  chain_hash?: string | null;
+}
+
+/** What the server recomputed when the owner opened the audit page. */
+export interface SignAuditChain {
+  state: 'intact' | 'broken' | 'unchained' | 'unverifiable';
+  chained: number;
+  legacy: number;
+  brokenAt?: number;
+  brokenEventId?: string;
+  keyed: boolean;
 }
 
 export interface SignerSession {
@@ -254,6 +268,47 @@ export function formatDateTime(ms: number | null | undefined): string {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+/**
+ * The audit-chain sentence. Verification runs on the server when the owner
+ * opens the document, so this never has to re-implement HMAC in the tab.
+ */
+export function describeAuditChain(chain: SignAuditChain): {
+  tone: 'ok' | 'warning' | 'error';
+  label: string;
+  body: string;
+} {
+  const events = (count: number) => `${count} event${count === 1 ? '' : 's'}`;
+  switch (chain.state) {
+    case 'intact':
+      return {
+        tone: 'ok',
+        label: `Audit chain intact (${events(chain.chained)})`,
+        body:
+          chain.legacy > 0
+            ? `${events(chain.legacy)} recorded before chaining existed ${chain.legacy === 1 ? 'is' : 'are'} not covered. The chain detects edits to the stored event rows by anyone without the server key; it is not a qualified signature or a certificate.`
+            : 'Each event commits to the one before it. This detects edits to the stored event rows by anyone without the server key; it is not a qualified signature or a certificate.',
+      };
+    case 'broken':
+      return {
+        tone: 'error',
+        label: `Audit chain broken at event ${chain.brokenAt ?? '?'}`,
+        body: 'The stored rows no longer match the HMAC chain, so someone edited, deleted or reordered them without the server key. Treat this audit trail as unreliable until the sender investigates.',
+      };
+    case 'unverifiable':
+      return {
+        tone: 'warning',
+        label: 'Audit chain cannot be checked',
+        body: 'The events carry chain hashes, but this deployment has no SIGN_TOKEN_KEY to verify them. The events are still shown; their consistency cannot be confirmed here.',
+      };
+    case 'unchained':
+      return {
+        tone: 'warning',
+        label: 'No audit chain for this document',
+        body: 'It was recorded before chaining was added, or the server key was not configured when the events were written. The events are still shown, but their consistency cannot be checked. This is still not a qualified signature or a certificate.',
+      };
+  }
 }
 
 export function describeSignError(error: unknown): string {

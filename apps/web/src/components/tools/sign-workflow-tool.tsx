@@ -11,7 +11,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Copy, Download, FileSignature, Loader2, Plus, Send, ShieldCheck, Stamp, Trash2, X } from 'lucide-react';
+import { Copy, Download, FileSignature, Loader2, Plus, Send, ShieldAlert, ShieldCheck, ShieldX, Stamp, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { JobProgress, SealSignaturesOutput, ThumbnailsOutput } from '@pdfshush/pdf-core';
 import { Button } from '@/components/ui/button';
@@ -25,6 +25,7 @@ import {
   SIGN_LIMITS,
   clampFieldRect,
   createSignDocument,
+  describeAuditChain,
   describeSignError,
   fetchSealedPdf,
   fetchSignatureBundle,
@@ -828,6 +829,31 @@ export function SignWorkflowTool() {
                   </li>
                 ))}
               </ul>
+              {detail.auditChain
+                ? (() => {
+                    const copy = describeAuditChain(detail.auditChain);
+                    const Icon =
+                      copy.tone === 'ok' ? ShieldCheck : copy.tone === 'error' ? ShieldX : ShieldAlert;
+                    const tone =
+                      copy.tone === 'ok'
+                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                        : copy.tone === 'error'
+                          ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-400'
+                          : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400';
+                    return (
+                      <div
+                        className={`mt-2 rounded-lg border p-2.5 ${tone}`}
+                        role={copy.tone === 'error' ? 'alert' : 'status'}
+                        data-testid="sign-audit-chain"
+                      >
+                        <p className="flex items-center gap-1.5 text-xs font-medium">
+                          <Icon className="h-3.5 w-3.5" /> {copy.label}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">{copy.body}</p>
+                      </div>
+                    );
+                  })()
+                : null}
               <p className="mt-2 text-xs text-muted-foreground">
                 Document SHA-256: <code>{detail.document.documentHash.slice(0, 20)}…</code>
                 {detail.document.sealedHash ? (

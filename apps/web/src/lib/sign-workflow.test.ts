@@ -3,6 +3,7 @@ import {
   SIGN_LIMITS,
   SignApiError,
   clampFieldRect,
+  describeAuditChain,
   describeSignError,
   fetchVerifiedOriginal,
   formatDocumentStatus,
@@ -10,6 +11,7 @@ import {
   newOwnerToken,
   sha256Hex,
   signFileIssue,
+  type SignAuditChain,
 } from './sign-workflow';
 
 afterEach(() => {
@@ -92,5 +94,36 @@ describe('sign workflow helpers', () => {
     );
     const actual = await fetchVerifiedOriginal('doc_1', 'owner'.repeat(8), expected);
     expect(new Uint8Array(actual)).toEqual(bytes);
+  });
+
+  it('describes each audit-chain state without overclaiming', () => {
+    const chain = (overrides: Partial<SignAuditChain>): SignAuditChain => ({
+      state: 'intact',
+      chained: 3,
+      legacy: 0,
+      keyed: true,
+      ...overrides,
+    });
+
+    const intact = describeAuditChain(chain({}));
+    expect(intact.tone).toBe('ok');
+    expect(intact.label).toContain('intact');
+    expect(intact.body).toContain('without the server key');
+    expect(intact.body).toContain('not a qualified signature or a certificate');
+
+    const partial = describeAuditChain(chain({ legacy: 2 }));
+    expect(partial.body).toContain('2 events recorded before chaining');
+
+    const broken = describeAuditChain(chain({ state: 'broken', brokenAt: 4 }));
+    expect(broken.tone).toBe('error');
+    expect(broken.label).toBe('Audit chain broken at event 4');
+    expect(broken.body).toContain('edited, deleted or reordered');
+
+    const unchained = describeAuditChain(chain({ state: 'unchained', chained: 0, legacy: 3 }));
+    expect(unchained.tone).toBe('warning');
+    expect(unchained.body).toContain('cannot be checked');
+
+    const unverifiable = describeAuditChain(chain({ state: 'unverifiable', keyed: false }));
+    expect(unverifiable.body).toContain('SIGN_TOKEN_KEY');
   });
 });
