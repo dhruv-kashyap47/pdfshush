@@ -37,6 +37,12 @@ the sender's jurisdiction.
   existing links keep working, but future reminders cannot include them, and new
   IP hashes use the new pepper (old audit rows remain readable but not
   comparable).
+- The same key is the HMAC key for the audit chain. Rotating it makes existing
+  chains unverifiable: the audit page will report a broken chain at the first
+  event because it can no longer recompute the hashes. That is a key change, not
+  evidence of tampering. Do not rotate while audit rows must stay verifiable;
+  if you must, record why in the incident log and keep the old key available for
+  offline verification.
 
 Generate the key with:
 
@@ -112,13 +118,44 @@ plaintext address and cannot be trivially rainbow-tabled across documents.
 
 ## Audit-log tamper resistance
 
-D1 rows are mutable by anyone with database access: the audit page is a record,
-not a cryptographic certificate. There is no hash chain or server-side HMAC over
-the event rows. The sealed file's SHA-256 is stored in D1 and shown in the
-dashboard, and the audit page records the original hash and the events that were
-in D1 at sealing time; a database administrator who edits events and the sender
-who fabricates the audit page are outside this MVP's threat model. Do not present
-the result as a qualified signature or as tamper-evident evidence.
+D1 rows are mutable by anyone with database access, so the audit trail is not
+infallible evidence. It is, however, chained: every `sign_events` row stores
+`prev_hash` and `chain_hash`, where
+
+```
+chain_hash = HMAC-SHA256(SIGN_TOKEN_KEY, prev_hash || canonical event fields)
+```
+
+and `canonical event fields` are the event id, document id, signer id, kind,
+timestamp, IP hash, stored detail text and document hash, in a fixed order. The
+first row of a document uses an empty `prev_hash`. A unique index on
+`(document_id, prev_hash)` stops two concurrent writers from forking the chain;
+the losing write retries against the winner.
+
+When the owner opens the audit page, the Worker recomputes the chain in the
+same order the UI shows (`at`, then insertion order) and returns one of:
+
+- **intact** — every chained row matches; the page says how many events were
+  checked, and how many older events predate the chain;
+- **broken at event N** — a row was edited, deleted or reordered without the
+  key, or the key changed;
+- **unchained** — the document predates migration `0009`, or no key was
+  configured when the events were written. Nothing is claimed; the events are
+  still shown;
+- **unverifiable** — rows carry hashes but this deployment has no usable
+  `SIGN_TOKEN_KEY`.
+
+What this proves: an edit to the stored event rows by anyone who does not hold
+`SIGN_TOKEN_KEY` is detectable. What it does not prove: who signed, that the
+signer controlled the mailbox, or that the sender did not fabricate the whole
+chain with the key. Deleting the **last** row, or deleting every row, is not
+detectable by a chain alone; the audit page can only speak about the rows that
+are still present. A database administrator and the key holder are outside this
+threat model.
+
+This is still **not a qualified electronic signature and not a certificate**.
+There is no identity verification, no certificate and no timestamp authority.
+Do not present the result as a qualified signature or as tamper-proof evidence.
 
 ## Sealing boundary
 
@@ -128,6 +165,27 @@ the sealed SHA-256 with WebCrypto, and uploads the result. This keeps the Worker
 inside the Free plan's CPU budget. The trade is explicit: if the sender closes
 the tab before sealing, the document stays `signed` and can be sealed later from
 the same dashboard.
+
+### Sealed-content verification is accepted risk
+
+The edge Worker does **not** verify what the sealed PDF contains. It checks the
+`%PDF-` magic, the 30 MB ceiling and the client-supplied SHA-256, then stores the
+bytes and the hash. It cannot prove that the sealed file embeds the recorded
+original, the signature PNGs or the audit page: doing that would need a PDF
+engine in the Worker and a trusted renderer for the audit page.
+
+The sender's browser does check the stored original against the hash recorded at
+upload before it starts sealing, and it computes the sealed hash from the actual
+bytes. That protects against a changed original in R2; it does not protect
+against a sender who controls the workspace key and uploads a different PDF as
+the sealed copy. The hash chain protects the database event rows, not the PDF
+bytes.
+
+This is accepted for the MVP. A relying party should hash the sealed file it
+received and compare that hash with the sender's dashboard (and with D1 if they
+have access). Treat the sealed PDF as the sender's record, not as a certified
+copy or a qualified signature. Verifying the sealed artifact server-side is
+future work, not a shipped claim.
 
 ## Email
 

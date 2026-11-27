@@ -1,0 +1,125 @@
+/**
+ * Staging shape for the seven-tool release — a template, not an active config.
+ *
+ * `wrangler deploy` never reads this file unless you pass it explicitly with
+ * `--config`. Copy it to `wrangler.staging.jsonc`, replace the placeholders,
+ * then follow `docs/STAGING-DEPLOY-SEVEN-TOOLS.md`.
+ *
+ * Why a separate file instead of `env.staging` in `wrangler.jsonc`: the
+ * production config is guarded by `scripts/check-deploy-config.mjs`, and a
+ * second environment inside it would either inherit the production custom
+ * domain or need placeholder values that break that guard. A file you opt into
+ * cannot become an accidental production deploy.
+ */
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "pdfshush-staging",
+  "compatibility_date": "2026-11-13",
+
+  // workers.dev only. No custom domain, so staging can never answer on
+  // pdfshush.com or be indexed as the real site.
+  "workers_dev": true,
+
+  "main": "./apps/edge/src/index.ts",
+
+  "assets": {
+    "directory": "./apps/web/dist",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api",
+      "/api/*",
+      "/apI",
+      "/apI/*",
+      "/aPi",
+      "/aPi/*",
+      "/aPI",
+      "/aPI/*",
+      "/Api",
+      "/Api/*",
+      "/APi",
+      "/APi/*",
+      "/ApI",
+      "/ApI/*",
+      "/API",
+      "/API/*"
+    ]
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pdfshush-staging",
+      // `npx wrangler d1 create pdfshush-staging` prints the real id.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "./apps/edge/migrations"
+    }
+  ],
+
+  "r2_buckets": [
+    {
+      "binding": "DOCUMENTS",
+      "bucket_name": "pdfshush-documents-staging"
+    }
+  ],
+
+  "queues": {
+    "producers": [
+      {
+        "binding": "SIGN_EMAIL_QUEUE",
+        "queue": "pdfshush-sign-email-staging"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "pdfshush-sign-email-staging",
+        "max_batch_size": 10,
+        "max_retries": 3
+      }
+    ]
+  },
+
+  // Optional until a staging sender domain is onboarded.
+  "send_email": [{ "name": "EMAIL" }],
+
+  "vars": {
+    // Replace YOUR-SUBDOMAIN with the account's workers.dev subdomain. The
+    // built app must use the same origin; see the checklist's build command.
+    "WEB_ORIGIN": "https://pdfshush-staging.YOUR-SUBDOMAIN.workers.dev",
+    "GOOGLE_REDIRECT_URI": "https://pdfshush-staging.YOUR-SUBDOMAIN.workers.dev/api/auth/callback",
+    "SESSION_COOKIE_SECURE": "true",
+
+    // Managed AI stays off: no model and no key.
+    "AI_MANAGED_PROVIDER": "openrouter",
+    "AI_MANAGED_MODEL": "",
+    "AI_MANAGED_MAX_OUTPUT_TOKENS": "1024",
+    "AI_ANON_GLOBAL_PER_DAY": "3",
+    "AI_PRO_GLOBAL_PER_DAY": "1",
+
+    // Small caps so a staging test cannot burn the free Browser Run budget.
+    "HTML_TO_PDF_DAILY_CAP": "5",
+    "HTML_TO_PDF_IP_DAILY_CAP": "2",
+
+    "SIGN_LINK_TTL_DAYS": "14",
+    "SIGN_RETENTION_DAYS": "30",
+    "SIGN_DAILY_DOCS_PER_IP": "3",
+    "SIGN_MAX_DOC_BYTES": "20971520",
+    // "SIGN_FROM_EMAIL": "sign@mg.staging.example",
+
+    // Dodo test mode only. Empty product ids switch every rail off.
+    "DODO_ENVIRONMENT": "test",
+    "DODO_PRODUCT_PRO_MONTHLY": "",
+    "DODO_PRODUCT_PRO_YEARLY": "",
+    "DODO_PRODUCT_SPONSOR_FEATURED": "",
+    "DODO_PRODUCT_SPONSOR_STANDARD": "",
+    "DODO_PRODUCT_CREDITS": "",
+    "DODO_PRODUCT_PASS_30D": "",
+    "DODO_PRODUCT_DONATE": ""
+  },
+
+  // A different minute from production's `17 * * * *`.
+  "triggers": {
+    "crons": ["23 * * * *"]
+  }
+}

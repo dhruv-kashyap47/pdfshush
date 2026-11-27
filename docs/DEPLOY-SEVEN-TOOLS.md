@@ -7,6 +7,10 @@ This document is for a human operator. Nothing here is executed by the branch's
 tests. Commands assume the repository root, a Cloudflare account with Workers,
 D1, R2, Queues and (optionally) Email Service, and `wrangler` authenticated.
 
+For a non-production run, use `docs/STAGING-DEPLOY-SEVEN-TOOLS.md` instead of
+steps 1–4 here. It uses a separate `wrangler.staging.jsonc` so a staging command
+cannot inherit the `pdfshush.com` custom domain.
+
 > **Destructive steps are marked ⚠.** D1 migrations have no automatic down
 > migration; R2/queue deletion and secret rotation cannot be undone.
 
@@ -68,12 +72,15 @@ npx wrangler d1 export pdfshush --remote --output=pdfshush-before-0007.sql
 npx wrangler d1 migrations apply pdfshush --remote
 ```
 
-Expected signal: the migration table lists `0007_sign.sql` and
-`0008_sign_signature_key.sql` as applied. D1 reports the commands executed.
+Expected signal: the migration table lists `0007_sign.sql`,
+`0008_sign_signature_key.sql` and `0009_sign_event_chain.sql` as applied. D1
+reports the commands executed.
 
-**Irreversible:** neither migration has a down file. `0007` creates the sign
-tables; `0008` adds `sign_signers.signature_key`. A code rollback can leave the
-tables/column in place (they are inert), but dropping them is destructive:
+**Irreversible:** none of the three migrations has a down file. `0007` creates
+the sign tables; `0008` adds `sign_signers.signature_key`; `0009` adds
+`sign_events.prev_hash` and `chain_hash` plus the unique
+`sign_events_chain_link` index. A code rollback can leave them in place (old
+code ignores the new columns and the index), but dropping them is destructive:
 
 ```sql
 -- ONLY on staging, only when no sign document is live.
@@ -84,7 +91,26 @@ DROP TABLE IF EXISTS sign_signers;
 DROP TABLE IF EXISTS sign_documents;
 -- 0008 is reversed by rebuilding sign_signers without signature_key; SQLite
 -- cannot reliably DROP COLUMN through D1. Prefer leaving the column.
+-- 0009 is reversed by DROP INDEX sign_events_chain_link and by leaving the two
+-- nullable columns in place. Dropping the columns is also a table rebuild; do
+-- not do it while audit rows matter.
 ```
+
+### 2.1 What `0009` changes in the audit trail
+
+- It only adds: `sign_events.prev_hash`, `sign_events.chain_hash` and the unique
+  index `sign_events_chain_link`. No existing row is rewritten.
+- New events are chained with
+  `HMAC-SHA256(SIGN_TOKEN_KEY, prev_hash || canonical fields)`. The key must be
+  the same across writes and verification.
+- Pre-`0009` rows keep `NULL` in both columns and show as “No audit chain”.
+  They are not reported as tampering. The first post-migration event starts a
+  chain with an empty `prev_hash`.
+- If `SIGN_TOKEN_KEY` is absent, events are still written but unchained; the
+  dashboard says the chain cannot be checked. Set the secret before relying on
+  the chain.
+- The unique `(document_id, prev_hash)` index is what prevents two concurrent
+  signers from forking the chain. Do not drop it while documents are live.
 
 ## 3. Secrets ⚠ (changes take effect immediately)
 
@@ -119,7 +145,10 @@ Expected signal: `wrangler secret list` shows the names (values are hidden).
 
 Rotation note: rotating `SIGN_TOKEN_KEY` makes old reminder ciphertext
 undecryptable and changes new IP-hash peppers. Existing **hashed** signer links
-keep working. Do not rotate during an active signing request if reminders matter.
+keep working. It is also the audit-chain HMAC key, so rotating it makes every
+existing chain unverifiable and the dashboard reports a broken chain at the
+first event. Do not rotate during an active signing request or while an audit
+trail must stay verifiable.
 
 ## 4. Deploy
 
@@ -221,14 +250,20 @@ Expected: 2 links, both signers sign, sender seals, downloaded PDF has 3 pages
 npx wrangler d1 execute pdfshush --remote \
   --command "SELECT id, status, document_hash, sealed_hash FROM sign_documents ORDER BY created_at DESC LIMIT 3"
 npx wrangler d1 execute pdfshush --remote \
-  --command "SELECT kind, at, ip_hash IS NOT NULL AS has_ip FROM sign_events ORDER BY at DESC LIMIT 10"
+  --command "SELECT kind, at, ip_hash IS NOT NULL AS has_ip, chain_hash IS NOT NULL AS chained FROM sign_events ORDER BY at DESC LIMIT 10"
 npx wrangler r2 object list pdfshush-documents --prefix sign/
 ```
 
 Expected: status `sealed`, a sealed hash, event rows for `created`, `sent`,
-`viewed`, `signed` (twice per signer where applicable), `sealed`; R2 has the
-original, two signature PNGs and one sealed file. No document text or token in
-`wrangler tail`.
+`viewed`, `signed` (twice per signer where applicable), `sealed`; every event
+written after `0009` has `chained = 1`; R2 has the original, two signature PNGs
+and one sealed file. No document text or token in `wrangler tail`.
+
+On the sender's audit panel, expected copy: **“Audit chain intact (N events)”**.
+A legacy document (created before `0009`) says **“No audit chain for this
+document”** and still lists its events. A document whose `SIGN_TOKEN_KEY` was
+rotated says **“Audit chain broken at event 1”**; confirm that is the key change,
+not an edit.
 
 Test void and expiry on staging only:
 
@@ -262,6 +297,13 @@ remain; old code ignores them. R2 objects and queue messages remain.
   state. Use the SQL in step 2 and take a fresh export first.
 - `0008` adds a nullable column. Leaving it is safe. Rebuilding the table without
   it risks losing signature key pointers; do not do it while documents are live.
+- `0009` adds two nullable columns and one index. It is reversible in the safe
+  direction: drop `sign_events_chain_link` if the index itself causes trouble,
+  and leave `prev_hash` / `chain_hash` in place. Old code ignores all three.
+  Dropping the columns needs a table rebuild and destroys the tamper evidence;
+  it is a destructive teardown step, not a normal rollback. Root-level schema
+  note: `0009` does **not** rewrite existing rows, so pre-`0009` documents keep
+  `NULL` chain columns and render as “No audit chain”, not as tampering.
 
 ### 6.3 R2 and Queues (⚠ destructive)
 
@@ -286,10 +328,10 @@ remain; old code ignores them. R2 objects and queue messages remain.
 
 | Step | Destructive? | Why |
 | --- | --- | --- |
-| `d1 migrations apply --remote` | ⚠ irreversible without manual SQL | No down migrations; `0007` creates tables, `0008` adds a column |
+| `d1 migrations apply --remote` | ⚠ irreversible without manual SQL | No down migrations; `0007` creates tables, `0008` adds a column, `0009` adds chain columns + index |
 | `r2 bucket delete` | ⚠ irreversible | Deletes documents, signatures and sealed files |
 | `queues delete` | ⚠ irreversible | Drops pending email jobs |
-| `wrangler secret put SIGN_TOKEN_KEY` | ⚠ changes live crypto | Old reminder ciphertext undecryptable; IP hashes change |
+| `wrangler secret put SIGN_TOKEN_KEY` | ⚠ changes live crypto | Old reminder ciphertext undecryptable; IP hashes change; existing audit chains become unverifiable |
 | `pnpm deploy` | replaces production | Roll back with `wrangler rollback` |
 | Void / retention sweep | ⚠ removes access/files | Void closes links; retention hard-deletes R2 + D1 |
 | `d1 export` | safe/read-only | Backup before migrations |
