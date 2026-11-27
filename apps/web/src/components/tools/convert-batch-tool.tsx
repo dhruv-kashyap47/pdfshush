@@ -379,17 +379,6 @@ export function ConvertBatchTool() {
           </ul>
         </div>
       )}
-
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
-        <p className="font-medium">How the queue behaves</p>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
-          <li>Two PDF conversions run at once; Word → PDF renders one file at a time.</li>
-          <li>A failed file is listed with its reason and a Retry button. Successful files stay in the ZIP.</li>
-          <li>Each file still has its single-tool limits; a 25 MB .docx or 100 MB PDF is the per-file ceiling.</li>
-          <li>PDF → Excel reports a file with no detected table instead of inventing cells.</li>
-          <li>Up to {BATCH_LIMITS.maxFiles} files per batch, because the results become one ZIP.</li>
-        </ul>
-      </div>
     </div>
   );
 }

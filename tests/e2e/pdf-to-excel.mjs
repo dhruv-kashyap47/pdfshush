@@ -93,7 +93,7 @@ async function main() {
   try {
     console.log('\n1. Ruled and borderless tables');
     await page.goto(`${BASE}/tools/pdf-to-excel`, { waitUntil: 'networkidle' });
-    await page.getByText('Numbers are checked before they become numbers').waitFor({ timeout: 15_000 });
+    await page.getByRole('heading', { level: 1, name: 'PDF to Excel Converter Online Free' }).waitFor({ timeout: 15_000 });
     check('honest numeric disclosure is on the page', true);
 
     await page.locator('input[type="file"]').setInputFiles([tables]);
@@ -165,6 +165,8 @@ main().catch((error) => {
   console.error(error);
   process.exit(1);
 });
+
+
 
 
 

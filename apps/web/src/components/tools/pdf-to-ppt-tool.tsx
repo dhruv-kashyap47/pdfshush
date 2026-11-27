@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Loader2, Presentation } from 'lucide-react';
+import { Loader2, Presentation } from 'lucide-react';
 import { toast } from 'sonner';
 import type { JobProgress } from '@pdfshush/pdf-core';
 import { FileDropzone } from '@/components/tools/file-dropzone';
@@ -122,8 +122,7 @@ export function PdfToPptTool() {
             )
           }
           onReset={reset}
-          warnings={output.warnings}
-          footerNote={`Slide size ${output.slideSize.width.toFixed(2)} × ${output.slideSize.height.toFixed(2)} in. One picture per page; the text is not editable.`}
+          footerNote={`Slide size ${output.slideSize.width.toFixed(2)} × ${output.slideSize.height.toFixed(2)} in.`}
         />
       </div>
     );
@@ -173,19 +172,6 @@ export function PdfToPptTool() {
       )}
 
       {busy && <JobProgressPanel progress={progress} onCancel={() => abortRef.current?.abort()} />}
-
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
-        <p className="flex items-center gap-1.5 font-medium">
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
-          One image per slide, not editable
-        </p>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
-          <li>Each PDF page becomes a sharp JPEG on its own slide. Clicking the picture does not edit text.</li>
-          <li>Text, tables and charts are not reconstructed as PowerPoint objects.</li>
-          <li>Links, animations and speaker notes from the PDF are not carried over.</li>
-          <li>Need a picture per page instead? Use PDF to JPG; need editable text? Use PDF to Word.</li>
-        </ul>
-      </div>
 
       {busy && (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">

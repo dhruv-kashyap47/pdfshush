@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, FileSpreadsheet, Loader2, Table2 } from 'lucide-react';
+import { FileSpreadsheet, Loader2, Table2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { JobProgress } from '@pdfshush/pdf-core';
 import { FileDropzone } from '@/components/tools/file-dropzone';
@@ -235,8 +235,7 @@ export function PdfToExcelTool() {
             )
           }
           onReset={reset}
-          warnings={output.warnings}
-          footerNote="Numbers are written only when the whole cell parses safely. Currency, dates, leading-zero IDs and ambiguous values stay as text. Formulas are never written."
+          footerNote="The .xlsx keeps numbers as numbers only when the whole cell parses safely."
         />
       </div>
     );
@@ -271,20 +270,6 @@ export function PdfToExcelTool() {
       )}
 
       {busy && <JobProgressPanel progress={progress} onCancel={() => abortRef.current?.abort()} />}
-
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
-        <p className="flex items-center gap-1.5 font-medium">
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
-          Numbers are checked before they become numbers
-        </p>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
-          <li>Tables come from ruling lines and text geometry, not from guessing at whitespace.</li>
-          <li>Currency, dates, leading-zero IDs and anything ambiguous stay as text.</li>
-          <li>Percentages become real numbers (4.2% → 0.042) with a percent format.</li>
-          <li>You see a preview and a confidence score before the download button.</li>
-          <li>A scan has no text layer; run OCR first if the table is an image.</li>
-        </ul>
-      </div>
 
       {busy && (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">

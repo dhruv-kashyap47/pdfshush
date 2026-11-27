@@ -106,7 +106,7 @@ async function main() {
   try {
     console.log('\n1. PDF → Word: three good files and one failure');
     await page.goto(`${BASE}/tools/convert-batch`, { waitUntil: 'networkidle' });
-    await page.getByText('How the queue behaves').waitFor({ timeout: 15_000 });
+    await page.getByText('PDF → Word (.docx)').waitFor({ timeout: 15_000 });
     await page.locator('input[type="file"]').setInputFiles([...pdfs, broken]);
     await page.getByRole('button', { name: /Convert 4/ }).click();
 
@@ -169,3 +169,4 @@ main().catch((error) => {
   console.error(error);
   process.exit(1);
 });
+

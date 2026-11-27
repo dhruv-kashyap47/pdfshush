@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, FileText, Loader2, ScanText } from 'lucide-react';
+import { FileText, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { JobInputFile, JobProgress } from '@pdfshush/pdf-core';
 import { FileDropzone } from '@/components/tools/file-dropzone';
@@ -124,30 +124,20 @@ export function PdfToWordTool() {
             )
           }
           onReset={reset}
-          warnings={output.warnings}
           footerNote={
-            scanned
-              ? 'Open the .docx and check scanned pages. For a real text layer, run OCR on the PDF first and convert that result.'
-              : `${output.characterCount.toLocaleString()} characters, headings and basic styles. Column layout and floating images are not reproduced.`
+            scanned ? (
+              <>
+                The .docx is ready. For a real text layer on scanned pages, run{' '}
+                <a className="underline underline-offset-2" href="/tools/ocr-pdf">
+                  Open OCR
+                </a>{' '}
+                first and convert that result.
+              </>
+            ) : (
+              `${output.characterCount.toLocaleString()} characters, headings and basic styles.`
+            )
           }
-        >
-          {scanned && (
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-              <p className="flex items-center gap-1.5 font-medium text-amber-900 dark:text-amber-200">
-                <ScanText className="h-4 w-4" /> This PDF is (partly) a scan
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {output.scannedPages.length === output.pageCount
-                  ? 'No page has a real text layer, so the .docx is mostly empty.'
-                  : `Page${output.scannedPages.length === 1 ? '' : 's'} ${output.scannedPages.join(', ')} have little or no text.`}{' '}
-                OCR adds a selectable layer; convert the OCR result instead of the scan.
-              </p>
-              <Button variant="outline" size="sm" className="mt-2" asChild>
-                <a href="/tools/ocr-pdf">Open OCR</a>
-              </Button>
-            </div>
-          )}
-        </ResultPanel>
+        />
       </div>
     );
   }
@@ -181,20 +171,6 @@ export function PdfToWordTool() {
       )}
 
       {busy && <JobProgressPanel progress={progress} onCancel={() => abortRef.current?.abort()} />}
-
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
-        <p className="flex items-center gap-1.5 font-medium">
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
-          What you get, and what you do not
-        </p>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
-          <li>Headings, lists, bold/italic and paragraph reading order, not a pixel copy.</li>
-          <li>Columns may linearize, and floating images move inline near the following text.</li>
-          <li>Fonts map to Calibri, Times New Roman or Courier New; exact spacing is not preserved.</li>
-          <li>Tables are kept as text lines unless the layout engine identifies the table structure.</li>
-          <li>A scanned PDF has no text to convert. Run OCR first, then convert the OCR output.</li>
-        </ul>
-      </div>
 
       {busy && (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">

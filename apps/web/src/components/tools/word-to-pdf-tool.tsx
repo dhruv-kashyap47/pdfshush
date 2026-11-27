@@ -12,7 +12,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, FileText, Loader2, ScanText } from 'lucide-react';
+import { FileText, Loader2, ScanText } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   OCR_LIMITS,
@@ -208,16 +208,6 @@ export function WordToPdfTool() {
   };
 
   if (output) {
-    const notes = [
-      'Text is an image; it is not selectable unless you used the OCR option.',
-      'A table of contents, cross-references and fields show the value Word last cached.',
-      'Floating text boxes and unusual wrapping can shift slightly; check the result before sending.',
-    ];
-    if (output.ocr) {
-      notes.unshift(
-        `Searchable text was added to ${output.ocr.ocrPages.length} page${output.ocr.ocrPages.length === 1 ? '' : 's'} (${output.ocr.averageConfidence.toFixed(0)}% average confidence).`,
-      );
-    }
     return (
       <div className="space-y-4">
         <ResultPanel
@@ -227,11 +217,10 @@ export function WordToPdfTool() {
           downloadLabel="Download .pdf"
           onDownload={() => downloadBytes(output.data, output.fileName, 'application/pdf')}
           onReset={reset}
-          warnings={notes}
           footerNote={
             output.ocr
-              ? `${output.ocr.wordCount.toLocaleString()} words recognized. OCR is probabilistic; proofread names, numbers and signatures.`
-              : 'Rendered and assembled on this device. The .docx was never uploaded.'
+              ? `${output.ocr.wordCount.toLocaleString()} words recognized.`
+              : 'Rendered and assembled on this device.'
           }
         />
       </div>
@@ -288,19 +277,6 @@ export function WordToPdfTool() {
       )}
 
       {running && <JobProgressPanel progress={progress} onCancel={cancel} />}
-
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
-        <p className="flex items-center gap-1.5 font-medium">
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
-          What this keeps, and what it changes
-        </p>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
-          <li>Page breaks are matched with bundled Carlito and Caladea metrics, not by opening Word.</li>
-          <li>Text is captured at 2× and is not selectable unless you enable OCR.</li>
-          <li>Fields, cross-references and a table of contents use the value Word last calculated.</li>
-          <li>Floating text boxes, SmartArt and unusual wrapping may shift. Check before you send.</li>
-        </ul>
-      </div>
 
       {/* The live layout is what gets captured; it is also the honest preview. */}
       <div
