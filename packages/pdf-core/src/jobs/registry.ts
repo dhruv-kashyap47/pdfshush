@@ -27,6 +27,7 @@ import { nUpJob } from './nUp.job.js';
 import { ocrJob } from './ocr.job.js';
 import { ocrTextLayerJob } from './ocrTextLayer.job.js';
 import { organizeJob } from './organize.job.js';
+import { pageImagesJob } from './pageImages.job.js';
 import { pdfToImagesJob } from './pdfToImages.job.js';
 import { protectJob } from './protect.job.js';
 import { redactJob } from './redact.job.js';
@@ -55,6 +56,9 @@ export const JOBS = {
   [mergeJob.slug]: mergeJob as AnyJob,
   [organizeJob.slug]: organizeJob as AnyJob,
   [pdfToImagesJob.slug]: pdfToImagesJob as AnyJob,
+  // Conversion bridge (2026-11-27): DOM-rendered pages packaged without pdf-lib
+  // ever entering an app chunk.
+  [pageImagesJob.slug]: pageImagesJob as AnyJob,
   [redactJob.slug]: redactJob as AnyJob,
   [thumbnailsJob.slug]: thumbnailsJob as AnyJob,
   [splitByPagesJob.slug]: splitByPagesJob as AnyJob,

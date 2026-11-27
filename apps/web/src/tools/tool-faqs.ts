@@ -1395,6 +1395,34 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
         'No. Recognition runs in this browser tab with a local WebAssembly model. Your scan never leaves the device.',
     },
   ],
+
+  'word-to-pdf': [
+    {
+      question: 'How do I convert a Word document to PDF?',
+      answer:
+        'Choose a .docx file and press Convert to PDF. The document is laid out in this tab, each page is captured, and the pages are assembled into a PDF you can download.',
+    },
+    {
+      question: 'Why is .doc or .docm refused?',
+      answer:
+        'Only the modern .docx container can be read safely here. Open the file in Word and use Save as → .docx (without macros), then try again.',
+    },
+    {
+      question: 'Will the PDF text be selectable?',
+      answer:
+        'Not by default. The raster path captures each page as an image so the layout matches Word; turn on the OCR option to add a searchable layer. OCR is English-only and probabilistic.',
+    },
+    {
+      question: 'Why might a page break differ from Word?',
+      answer:
+        'Bundled Carlito and Caladea match Calibri and Cambria metrics, which keeps most documents aligned. Floating text boxes, SmartArt and unusual wrapping can still shift, so check the result before sending it.',
+    },
+    {
+      question: 'Is the Word file uploaded?',
+      answer:
+        'No. The .docx is rendered and captured in this browser tab, and the PDF is assembled locally. Nothing is uploaded.',
+    },
+  ],
 };
 
 /** The FAQ for a slug, or an empty list when the tool has not shipped yet. */

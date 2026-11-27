@@ -26,6 +26,7 @@ import { RemoveAnnotationsTool } from '@/components/tools/remove-annotations-too
 import { ResizeTool } from '@/components/tools/resize-tool';
 import { SplitBySizeTool } from '@/components/tools/split-by-size-tool';
 import { WatermarkTool } from '@/components/tools/watermark-tool';
+import { WordToPdfTool } from '@/components/tools/word-to-pdf-tool';
 import { BatesNumberingTool } from '@/components/tools/bates-numbering-tool';
 import { CompressPdfTool } from '@/components/tools/compress-pdf-tool';
 import { JpgToPdfTool } from '@/components/tools/jpg-to-pdf-tool';
@@ -179,6 +180,9 @@ const LIVE_BODIES: Record<string, ComponentType> = {
   deskew: DeskewTool,
   // Scans batch (2026-11-08).
   'ocr-pdf': OcrTool,
+  // Convert-to-PDF batch (2026-11-27): DOCX is rendered in the tab, then the
+  // page images are packaged by the worker.
+  'word-to-pdf': WordToPdfTool,
 };
 
 export function ToolPage() {

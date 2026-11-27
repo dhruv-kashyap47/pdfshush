@@ -250,6 +250,13 @@ export { mergeJob } from './jobs/merge.job.js';
 export type { MergeJobInput, MergeJobOutput } from './jobs/merge.job.js';
 export { organizeJob } from './jobs/organize.job.js';
 export type { OrganizeJobInput, OrganizeJobOutput } from './jobs/organize.job.js';
+export { pageImagesJob } from './jobs/pageImages.job.js';
+export type {
+  PageImagesInput,
+  PageImagesOutput,
+  PageImagesOptions,
+  PageImageSize,
+} from './jobs/pageImages.job.js';
 export { pdfToImagesJob } from './jobs/pdfToImages.job.js';
 export type {
   PdfToImagesInput,

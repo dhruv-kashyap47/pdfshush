@@ -165,6 +165,8 @@ const LIVE = new Set([
   'deskew',
   // Scans batch (2026-11-08): Tesseract in the job worker, invisible text layer.
   'ocr-pdf',
+  // Convert batch (2026-11-27): DOM-rendered .docx pages -> PDF.
+  'word-to-pdf',
 ]);
 
 /**
@@ -236,6 +238,8 @@ const TOOL_NEXT: Record<string, string[]> = {
   deskew: ['rotate-pdf', 'pdf-to-jpg'],
   // Scans batch (2026-11-08).
   'ocr-pdf': ['pdf-to-text', 'compress-pdf'],
+  // Convert batch (2026-11-27).
+  'word-to-pdf': ['pdf-to-word', 'compress-pdf', 'merge-pdf'],
 };
 
 const tool = (

@@ -39,13 +39,6 @@ export const DECLINED_COPY: Record<string, DeclinedCopy> = {
       note: 'renders one image per page at a width you choose, ready to drop into a deck.',
     },
   },
-  'word-to-pdf': {
-    what: 'would render a .docx file into a PDF.',
-    why: 'Word layout needs a full office text engine — fonts, floating tables, section breaks. Running that in a tab is not realistic, and a half-rendered document is a broken export.',
-    alternative: {
-      note: 'No live tool converts Office files today. Print the document to PDF from Word or Google Docs, then use any tool here on the result.',
-    },
-  },
   'html-to-pdf': {
     what: 'would render a URL or an HTML file into a print-perfect PDF.',
     why: 'It needs a headless browser on a server, plus SSRF protection and a network policy. That is a server product, not a browser tool, so it cannot sit behind the “nothing is uploaded” promise.',

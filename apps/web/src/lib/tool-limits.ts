@@ -27,6 +27,7 @@ import {
   RENAME_LIMITS,
   formatBytes,
 } from '@pdfshush/pdf-core';
+import { WORD_TO_PDF_LIMITS } from '@/lib/convert/docx-guard';
 
 const { client, tool, ai } = LIMITS;
 
@@ -85,6 +86,7 @@ export const TOOL_LIMIT_NOTES: Record<string, string> = {
   'dark-mode-pdf': `Up to ${tool.maxRedactPages} pages per run — every page is rebuilt as an image, which is why the cap is lower than ${pages}.`,
   deskew: `Up to ${tool.maxRedactPages} pages per run. Auto-detection searches −10° to +10°; the manual override accepts up to ±45°. Because pages are rebuilt as images, text stops being selectable.`,
   'ocr-pdf': `Up to ${OCR_LIMITS.maxPages} pages per run. The first run downloads about 15 MB of recognizer and English language data once, then works offline; recognition is English-only and probabilistic. Pages that already have a text layer are kept untouched.`,
+  'word-to-pdf': `Up to ${WORD_TO_PDF_LIMITS.maxPages} pages and ${mb(WORD_TO_PDF_LIMITS.maxFileBytes)} per .docx. Pages are captured as 2× JPEGs, so text is not selectable unless you enable OCR; table-of-contents and field values are captured as Word last cached them.`,
 };
 
 /** Falls back to the global client ceiling for a slug we forgot to describe. */

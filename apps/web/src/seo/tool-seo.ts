@@ -993,10 +993,10 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
   },
 
   'ocr-pdf': {
-    title: 'OCR PDF Online Free – Make Scans Searchable | PDFShush',
+    title: 'OCR PDF Online Free - Make Scans Searchable | PDFShush',
     description:
       "OCR a PDF online free. Add a searchable, selectable text layer to scanned pages in your browser, with English recognition and no document upload. No signup.",
-    h1: 'OCR PDF Online Free – Make Scans Searchable',
+    h1: 'OCR PDF Online Free - Make Scans Searchable',
     keywords: ['ocr pdf', 'pdf ocr online free', 'searchable pdf', 'scanned pdf to text'],
     benefit: 'Add a searchable, selectable text layer to scanned pages.',
     summary:
@@ -1009,6 +1009,25 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
       'Download the searchable PDF and check the recognised text.',
     ],
     related: ['pdf-to-text', 'deskew', 'pdf-to-jpg'],
+  },
+
+  'word-to-pdf': {
+    title: 'Word to PDF Converter Online Free – .docx | PDFShush',
+    description:
+      "Convert Word .docx to PDF free in your browser. Word layout is rendered with bundled Carlito and Caladea metrics; text stays an image unless you add OCR. No upload.",
+    h1: 'Word to PDF Converter Online Free',
+    keywords: ['word to pdf', 'docx to pdf', 'convert word to pdf', 'docx to pdf online free'],
+    benefit: 'Turn a .docx into a PDF with Word-shaped page breaks.',
+    summary:
+      'Word to PDF lays the .docx out in this browser tab and captures each Word page, then packages those pages into a PDF. The bundled Carlito and Caladea faces share Calibri and Cambria metrics, so line breaks and page breaks land where Word put them. The trade is honest: the result is a picture of each page, so text is not selectable unless you turn on the optional OCR pass, and a table of contents or field shows the value Word last cached. Legacy .doc and macro-enabled .docm files are refused with the fix.',
+    audience:
+      'People sending a resume or contract to a portal that only accepts PDF, and offices that need a fixed-layout copy of a Word document.',
+    steps: [
+      'Choose a .docx file (not .doc or .docm).',
+      'Convert; the pages are captured at 2× and packaged into a PDF.',
+      'Optionally add OCR, then download and check the page breaks.',
+    ],
+    related: ['pdf-to-word', 'compress-pdf', 'merge-pdf'],
   },
 };
 

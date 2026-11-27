@@ -28,6 +28,8 @@ export const JOB_SLUGS = [
   'organize',
   'pdf-to-images',
   'pdf-to-text',
+  // Conversion bridge (2026-11-27): Word/HTML page images -> a PDF.
+  'page-images-to-pdf',
   'redact',
   'remove-annotations',
   'rename',
