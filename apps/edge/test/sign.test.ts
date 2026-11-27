@@ -480,6 +480,16 @@ describe('sign workflow', () => {
       .all(created.id) as { status: string }[];
     expect(doc?.status).toBe('signed');
     expect(signers.map((signer) => signer.status)).toEqual(['signed', 'signed']);
+
+    // Two appends read the same previous hash; the unique link index must make
+    // one retry instead of forking the chain.
+    const detail = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/documents/${created.id}`, { headers: ownerHeaders() }),
+      env as never,
+      executionContext as never,
+    );
+    const body = (await detail.json()) as { auditChain: { state: string } };
+    expect(body.auditChain.state).toBe('intact');
   });
 
   it('isolates documents and bundles by owner', async () => {
