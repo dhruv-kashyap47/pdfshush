@@ -67,8 +67,8 @@ chains unverifiable; that is documented in the runbook and the security note.
 
 ## Verification
 
-Run on 2026-11-28 against `feat/seven-tools` (rebased on `origin/main` at
-`09529e7`, 18 commits ahead, no merge commits):
+Run on 2026-11-28 against `feat/seven-tools`, rebased on `origin/main` at
+`09529e7` with no merge commits:
 
 | Gate | Result |
 | --- | --- |
@@ -91,13 +91,14 @@ requirement and asserts “Audit chain intact (N events)”.
 Every tool still states its honest limits and privacy path on the page:
 
 - **Word → PDF** — raster/not selectable and OCR in the FAQ and limit note; `.docx`
-  only, page-break caveat, 80 pages / 25 MB in the limit note; no upload.
+  only, page-break caveat, 200 pages / 25 MB in the limit note; no upload.
 - **PDF → Word** — structural (not pixel) layout, scans flagged for OCR, 30 inline
-  images, 500-page cap; no upload.
-- **PDF → PowerPoint** — image per slide, text not editable, page/render caps,
+  images, 200-page cap; no upload.
+- **PDF → PowerPoint** — image per slide, text not editable, 200 pages at 1600 px,
   links/animations lost; no upload.
 - **PDF → Excel** — text layer required, structural confidence only, safety-first
-  number rules, page/table caps; no upload (shared trust note).
+  number rules, 200 pages / 60 tables / 5,000 rows per sheet; no upload (shared
+  trust note).
 - **HTML → PDF** — upload disclosed, 512 KB cap, blocked remote assets, daily
   quota and timeout; no URL mode.
 - **Convert batch** — 20-file cap, per-file ceilings, no upload, honest per-row
