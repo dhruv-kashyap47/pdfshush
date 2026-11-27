@@ -48,6 +48,8 @@ export interface SignSignerRow {
   signed_at: number | null;
   declined_at: number | null;
   decline_reason: string | null;
+  /** The R2 key committed with the signature; null for pre-0008 rows. */
+  signature_key: string | null;
 }
 
 export interface SignFieldRow {
@@ -123,8 +125,8 @@ export async function insertSigner(db: D1Database, row: SignSignerRow): Promise<
   await db
     .prepare(
       `INSERT INTO sign_signers
-         (id, document_id, name, email, token_hash, token_enc, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, document_id, name, email, token_hash, token_enc, status, created_at, signature_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       row.id,
@@ -135,6 +137,7 @@ export async function insertSigner(db: D1Database, row: SignSignerRow): Promise<
       row.token_enc,
       row.status,
       row.created_at,
+      row.signature_key,
     )
     .run();
 }
@@ -293,63 +296,143 @@ export async function getSignerByTokenHash(
     .first<SignerWithDocument>();
 }
 
-export async function updateSignerStatus(
+/**
+ * Commits one signature, but only while the document is still open.
+ *
+ * The signer update and the "all signed" transition are one D1 batch. The first
+ * statement refuses to sign a document that was voided or expired after the
+ * route read it; the second promotes the document only when no signer is still
+ * pending or declined. Without the conditional update a sign/void race could
+ * resurrect a voided document.
+ */
+export async function commitSignature(
   db: D1Database,
+  documentId: string,
   signerId: string,
-  status: 'signed' | 'declined',
   at: number,
-  reason?: string,
-): Promise<void> {
-  await db
-    .prepare(
-      status === 'signed'
-        ? `UPDATE sign_signers SET status = 'signed', signed_at = ? WHERE id = ?`
-        : `UPDATE sign_signers SET status = 'declined', declined_at = ?, decline_reason = ? WHERE id = ?`,
-    )
-    .bind(...(status === 'signed' ? [at, signerId] : [at, reason ?? null, signerId]))
-    .run();
+  signatureKey: string,
+): Promise<{ signed: boolean; allSigned: boolean; docStatus: SignStatus }> {
+  const results = await db.batch([
+    db
+      .prepare(
+        `UPDATE sign_signers SET status = 'signed', signed_at = ?, signature_key = ?
+         WHERE id = ? AND status = 'pending'
+           AND EXISTS (
+             SELECT 1 FROM sign_documents
+             WHERE id = ? AND status = 'sent' AND expires_at > ?
+           )`,
+      )
+      .bind(at, signatureKey, signerId, documentId, at),
+    db
+      .prepare(
+        `UPDATE sign_documents SET status = 'signed'
+         WHERE id = ? AND status = 'sent'
+           AND NOT EXISTS (
+             SELECT 1 FROM sign_signers
+             WHERE document_id = ? AND status IN ('pending', 'declined')
+           )`,
+      )
+      .bind(documentId, documentId),
+  ]);
+  const doc = await db
+    .prepare(`SELECT status FROM sign_documents WHERE id = ?`)
+    .bind(documentId)
+    .first<{ status: SignStatus }>();
+  return {
+    signed: (results[0]?.meta.changes ?? 0) > 0,
+    allSigned: (results[1]?.meta.changes ?? 0) > 0,
+    docStatus: doc?.status ?? 'expired',
+  };
 }
 
-export async function updateDocumentStatus(
+/** Declines a request only while the document is still open. */
+export async function commitDecline(
+  db: D1Database,
+  documentId: string,
+  signerId: string,
+  at: number,
+  reason: string,
+): Promise<{ declined: boolean; docStatus: SignStatus }> {
+  const results = await db.batch([
+    db
+      .prepare(
+        `UPDATE sign_signers SET status = 'declined', declined_at = ?, decline_reason = ?
+         WHERE id = ? AND status = 'pending'
+           AND EXISTS (
+             SELECT 1 FROM sign_documents
+             WHERE id = ? AND status = 'sent' AND expires_at > ?
+           )`,
+      )
+      .bind(at, reason || null, signerId, documentId, at),
+    db
+      .prepare(
+        `UPDATE sign_documents SET status = 'declined'
+         WHERE id = ? AND status = 'sent'`,
+      )
+      .bind(documentId),
+  ]);
+  const doc = await db
+    .prepare(`SELECT status FROM sign_documents WHERE id = ?`)
+    .bind(documentId)
+    .first<{ status: SignStatus }>();
+  return {
+    declined: (results[0]?.meta.changes ?? 0) > 0,
+    docStatus: doc?.status ?? 'expired',
+  };
+}
+
+/** Voids a sent draft in one conditional write; a sealed document cannot win. */
+export async function voidDocumentRecord(
   db: D1Database,
   id: string,
-  status: SignStatus,
-  extra: { sealedKey?: string; sealedHash?: string; sealedAt?: number; voidedAt?: number; voidReason?: string } = {},
-): Promise<void> {
-  await db
+  ownerKeyValue: string,
+  at: number,
+  reason: string,
+): Promise<{ voided: boolean; docStatus: SignStatus }> {
+  const result = await db
     .prepare(
-      `UPDATE sign_documents
-       SET status = ?,
-           sealed_key = COALESCE(?, sealed_key),
-           sealed_hash = COALESCE(?, sealed_hash),
-           sealed_at = COALESCE(?, sealed_at),
-           voided_at = COALESCE(?, voided_at),
-           void_reason = COALESCE(?, void_reason)
-       WHERE id = ?`,
+      `UPDATE sign_documents SET status = 'void', voided_at = ?, void_reason = ?
+       WHERE id = ? AND owner_key = ? AND status IN ('draft', 'sent', 'declined')`,
     )
-    .bind(
-      status,
-      extra.sealedKey ?? null,
-      extra.sealedHash ?? null,
-      extra.sealedAt ?? null,
-      extra.voidedAt ?? null,
-      extra.voidReason ?? null,
-      id,
-    )
+    .bind(at, reason || null, id, ownerKeyValue)
     .run();
+  const doc = await db
+    .prepare(`SELECT status FROM sign_documents WHERE id = ?`)
+    .bind(id)
+    .first<{ status: SignStatus }>();
+  return {
+    voided: result.meta.changes > 0,
+    docStatus: doc?.status ?? 'expired',
+  };
 }
 
-export async function allSignersSigned(db: D1Database, documentId: string): Promise<boolean> {
-  const row = await db
+/**
+ * Stores the sealed file only from `signed`, and treats an identical retry as
+ * idempotent. A different hash on an already-sealed document is refused: the
+ * audit page and the bytes must not be replaceable.
+ */
+export async function markSealedRecord(
+  db: D1Database,
+  id: string,
+  ownerKeyValue: string,
+  sealedKey: string,
+  sealedHash: string,
+  at: number,
+): Promise<{ sealed: boolean; mismatch: boolean; doc: SignDocumentRow | null }> {
+  const result = await db
     .prepare(
-      `SELECT COUNT(*) AS total,
-              SUM(CASE WHEN status = 'signed' THEN 1 ELSE 0 END) AS signed,
-              SUM(CASE WHEN status = 'declined' THEN 1 ELSE 0 END) AS declined
-       FROM sign_signers WHERE document_id = ?`,
+      `UPDATE sign_documents
+       SET status = 'sealed', sealed_key = ?, sealed_hash = ?, sealed_at = ?
+       WHERE id = ? AND owner_key = ? AND status = 'signed'`,
     )
-    .bind(documentId)
-    .first<{ total: number; signed: number; declined: number }>();
-  return Boolean(row && row.total > 0 && row.signed === row.total && row.declined === 0);
+    .bind(sealedKey, sealedHash, at, id, ownerKeyValue)
+    .run();
+  const doc = await getDocument(db, id, ownerKeyValue);
+  if (result.meta.changes > 0) return { sealed: true, mismatch: false, doc };
+  if (doc?.status === 'sealed' && doc.sealed_hash === sealedHash) {
+    return { sealed: true, mismatch: false, doc };
+  }
+  return { sealed: false, mismatch: doc?.status === 'sealed', doc };
 }
 
 /** Records "viewed" at most once per signer, so refreshing does not spam events. */

@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/app.js';
 import { cronSign, deliverOutbox, handleSignQueue } from '../src/sign/email.js';
+import { ipHashFor } from '../src/sign/tokens.js';
 import type { Env, R2Bucket, R2ObjectBody, SendEmail } from '../src/env.js';
 import { TestD1 } from './support/db.js';
 import { ORIGIN, executionContext, testEnv } from './support/env.js';
@@ -328,6 +329,207 @@ describe('sign workflow', () => {
     expect(result.purged).toBe(1);
     expect(r2.objects.size).toBe(0);
     expect(db.get('SELECT id FROM sign_documents WHERE id = ?', created.id)).toBeUndefined();
+  });
+
+  it('does not let a sign request that started before a void resurrect the document', async () => {
+    const created = (await (await createDocument()).json()) as {
+      id: string;
+      signers: { link: string }[];
+    };
+    const token = tokenFrom(created.signers[0]!.link);
+
+    let enqueue: ((chunk: Uint8Array) => void) | undefined;
+    let close: (() => void) | undefined;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        enqueue = (chunk) => controller.enqueue(chunk);
+        close = () => controller.close();
+      },
+    });
+    const signResponsePromise = app.fetch(
+      new Request(`${ORIGIN}/api/sign/session/${token}/sign`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, 'content-type': 'application/json' },
+        body,
+        // Node requires this for a streaming request body; workerd does not.
+        duplex: 'half',
+      } as RequestInit),
+      env as never,
+      executionContext as never,
+    );
+
+    // The route reads the signer and checks the document before it awaits the
+    // body. Void in that window, then let the body arrive.
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const voided = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/documents/${created.id}/void`, {
+        method: 'POST',
+        headers: { ...ownerHeaders(), 'content-type': 'application/json' },
+        body: JSON.stringify({ reason: 'race test' }),
+      }),
+      env as never,
+      executionContext as never,
+    );
+    expect(voided.status).toBe(200);
+    enqueue?.(new TextEncoder().encode(JSON.stringify({ signaturePng: Buffer.from(PNG).toString('base64') })));
+    close?.();
+
+    const signResponse = await signResponsePromise;
+    expect([409, 410]).toContain(signResponse.status);
+    const doc = db.get<{ status: string }>('SELECT status FROM sign_documents WHERE id = ?', created.id);
+    const signer = db.get<{ status: string }>('SELECT status FROM sign_signers WHERE id = ?', created.signers[0]!.id);
+    expect(doc?.status).toBe('void');
+    expect(signer?.status).toBe('pending');
+  });
+
+  it('refuses to replace an already-sealed file with different bytes', async () => {
+    const created = (await (await createDocument()).json()) as {
+      id: string;
+      signers: { link: string }[];
+    };
+    for (const signer of created.signers) {
+      const token = tokenFrom(signer.link);
+      const response = await app.fetch(
+        new Request(`${ORIGIN}/api/sign/session/${token}/sign`, {
+          method: 'POST',
+          headers: { origin: ORIGIN, 'content-type': 'application/json' },
+          body: JSON.stringify({ signaturePng: Buffer.from(PNG).toString('base64') }),
+        }),
+        env as never,
+        executionContext as never,
+      );
+      expect(response.status).toBe(200);
+    }
+
+    const first = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/documents/${created.id}/sealed`, {
+        method: 'PUT',
+        headers: { ...ownerHeaders(), 'content-type': 'application/pdf', 'x-sealed-hash': 'c'.repeat(64) },
+        body: PDF,
+      }),
+      env as never,
+      executionContext as never,
+    );
+    expect(first.status).toBe(200);
+
+    const second = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/documents/${created.id}/sealed`, {
+        method: 'PUT',
+        headers: { ...ownerHeaders(), 'content-type': 'application/pdf', 'x-sealed-hash': 'd'.repeat(64) },
+        body: new TextEncoder().encode('%PDF-1.7\ndifferent sealed bytes\n%%EOF\n'),
+      }),
+      env as never,
+      executionContext as never,
+    );
+    expect(second.status).toBe(409);
+    expect(((await second.json()) as { code: string }).code).toBe('sealed_mismatch');
+  });
+
+  it('keeps a completed request from being replayed', async () => {
+    const created = (await (await createDocument()).json()) as {
+      id: string;
+      signers: { id: string; link: string }[];
+    };
+    const token = tokenFrom(created.signers[0]!.link);
+    const sign = () =>
+      app.fetch(
+        new Request(`${ORIGIN}/api/sign/session/${token}/sign`, {
+          method: 'POST',
+          headers: { origin: ORIGIN, 'content-type': 'application/json' },
+          body: JSON.stringify({ signaturePng: Buffer.from(PNG).toString('base64') }),
+        }),
+        env as never,
+        executionContext as never,
+      );
+    expect((await sign()).status).toBe(200);
+    const keyBefore = db.get<{ signature_key: string }>(
+      'SELECT signature_key FROM sign_signers WHERE id = ?',
+      created.signers[0]!.id,
+    )?.signature_key;
+    expect(keyBefore).toMatch(/^sign\//);
+    expect((await sign()).status).toBe(409);
+    const keyAfter = db.get<{ signature_key: string }>(
+      'SELECT signature_key FROM sign_signers WHERE id = ?',
+      created.signers[0]!.id,
+    )?.signature_key;
+    expect(keyAfter).toBe(keyBefore);
+  });
+
+  it('serializes two signers signing at once without losing the all-signed state', async () => {
+    const created = (await (await createDocument()).json()) as {
+      id: string;
+      signers: { link: string }[];
+    };
+    const responses = await Promise.all(
+      created.signers.map((signer) =>
+        app.fetch(
+          new Request(`${ORIGIN}/api/sign/session/${tokenFrom(signer.link)}/sign`, {
+            method: 'POST',
+            headers: { origin: ORIGIN, 'content-type': 'application/json' },
+            body: JSON.stringify({ signaturePng: Buffer.from(PNG).toString('base64') }),
+          }),
+          env as never,
+          executionContext as never,
+        ),
+      ),
+    );
+    expect(responses.map((response) => response.status)).toEqual([200, 200]);
+    const doc = db.get<{ status: string }>('SELECT status FROM sign_documents WHERE id = ?', created.id);
+    const signers = db
+      .sqlite.prepare('SELECT status FROM sign_signers WHERE document_id = ?')
+      .all(created.id) as { status: string }[];
+    expect(doc?.status).toBe('signed');
+    expect(signers.map((signer) => signer.status)).toEqual(['signed', 'signed']);
+  });
+
+  it('isolates documents and bundles by owner', async () => {
+    const created = (await (await createDocument()).json()) as { id: string };
+    const otherOwner = 'other_owner_token_abcdefghijklmnop';
+    const detail = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/documents/${created.id}`, {
+        headers: { origin: ORIGIN, 'x-sign-owner': otherOwner },
+      }),
+      env as never,
+      executionContext as never,
+    );
+    expect(detail.status).toBe(404);
+    const bundle = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/documents/${created.id}/signatures`, {
+        headers: { origin: ORIGIN, 'x-sign-owner': otherOwner },
+      }),
+      env as never,
+      executionContext as never,
+    );
+    expect(bundle.status).toBe(404);
+    const noOwner = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/documents/${created.id}/signatures`),
+      env as never,
+      executionContext as never,
+    );
+    expect(noOwner.status).toBe(401);
+  });
+
+  it('rejects a cross-origin sign request', async () => {
+    const created = (await (await createDocument()).json()) as { signers: { link: string }[] };
+    const token = tokenFrom(created.signers[0]!.link);
+    const response = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/session/${token}/sign`, {
+        method: 'POST',
+        headers: { origin: 'https://evil.test', 'content-type': 'application/json' },
+        body: JSON.stringify({ signaturePng: Buffer.from(PNG).toString('base64') }),
+      }),
+      env as never,
+      executionContext as never,
+    );
+    expect(response.status).toBe(403);
+    expect(((await response.json()) as { code: string }).code).toBe('origin');
+  });
+
+  it('peppers the stored IP hash with the server key', async () => {
+    const plain = await ipHashFor('203.0.113.1', 'doc_fixture');
+    const peppered = await ipHashFor('203.0.113.1', 'doc_fixture', 'secret-pepper');
+    expect(peppered).not.toBe(plain);
+    expect(peppered).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('sends email through the queue when a sender is configured', async () => {

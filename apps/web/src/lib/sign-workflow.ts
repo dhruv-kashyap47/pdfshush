@@ -269,6 +269,10 @@ export function describeSignError(error: unknown): string {
         return 'This signing request was voided or declined.';
       case 'not_ready':
         return 'Every signer must finish before the PDF can be sealed.';
+      case 'document_changed':
+        return 'The original PDF in storage no longer matches the hash recorded when it was sent. Sealing stopped; do not trust this copy until the sender investigates.';
+      case 'sealed_mismatch':
+        return 'This document already has a different sealed copy. A sealed file cannot be replaced.';
       case 'signature_too_large':
         return 'That signature image is too large. Draw a shorter signature.';
       case 'owner_required':
@@ -418,6 +422,30 @@ export function fetchOwnerPdf(id: string, ownerToken: string, signal?: AbortSign
     owner: ownerToken,
     ...(signal ? { signal } : {}),
   });
+}
+
+/**
+ * Fetches the original and checks it against the hash recorded when the
+ * document was sent. Sealing must stop if storage no longer matches the audit
+ * record; otherwise the audit page describes a document the sealed file does
+ * not contain.
+ */
+export async function fetchVerifiedOriginal(
+  id: string,
+  ownerToken: string,
+  expectedHash: string,
+  signal?: AbortSignal,
+): Promise<ArrayBuffer> {
+  const bytes = await fetchOwnerPdf(id, ownerToken, signal);
+  const actual = await sha256Hex(bytes);
+  if (actual !== expectedHash) {
+    throw new SignApiError(
+      409,
+      'document_changed',
+      'The stored original no longer matches the hash recorded when it was sent. Sealing stopped.',
+    );
+  }
+  return bytes;
 }
 
 export function fetchSealedPdf(id: string, ownerToken: string) {

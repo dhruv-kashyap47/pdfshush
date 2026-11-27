@@ -194,7 +194,11 @@ export async function purgeRetention(env: Env, now: number): Promise<number> {
     const keys = [
       row.original_key,
       ...(row.sealed_key ? [row.sealed_key] : []),
-      ...signers.map((signer) => `sign/${row.id}/signature-${signer.id}.png`),
+      ...signers.flatMap((signer) => [
+        ...(signer.signature_key ? [signer.signature_key] : []),
+        // Pre-0008 rows predate signature_key; keep cleaning the old convention.
+        `sign/${row.id}/signature-${signer.id}.png`,
+      ]),
     ];
     try {
       await env.DOCUMENTS.delete(keys);

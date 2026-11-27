@@ -1,15 +1,21 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   SIGN_LIMITS,
   SignApiError,
   clampFieldRect,
   describeSignError,
+  fetchVerifiedOriginal,
   formatDocumentStatus,
   formatSignerStatus,
   newOwnerToken,
   sha256Hex,
   signFileIssue,
 } from './sign-workflow';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('sign workflow helpers', () => {
   it('guards the PDF, size and extension', () => {
@@ -64,5 +70,27 @@ describe('sign workflow helpers', () => {
     expect(describeSignError(new SignApiError(429, 'sign_daily_quota', 'quota'))).toContain(
       '00:00 UTC',
     );
+  });
+
+  it('refuses to seal when the stored original no longer matches the audit hash', async () => {
+    const changed = new TextEncoder().encode('%PDF-1.7 changed after upload');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(changed, { status: 200 })),
+    );
+    await expect(
+      fetchVerifiedOriginal('doc_1', 'owner'.repeat(8), 'a'.repeat(64)),
+    ).rejects.toMatchObject({ code: 'document_changed' });
+  });
+
+  it('returns the original when its bytes match the recorded hash', async () => {
+    const bytes = new TextEncoder().encode('%PDF-1.7 unchanged');
+    const expected = await sha256Hex(bytes);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(bytes, { status: 200 })),
+    );
+    const actual = await fetchVerifiedOriginal('doc_1', 'owner'.repeat(8), expected);
+    expect(new Uint8Array(actual)).toEqual(bytes);
   });
 });

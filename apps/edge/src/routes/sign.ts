@@ -22,7 +22,8 @@ import { fail, sameOriginRequest, webOrigin } from '../lib/http.js';
 import { clientAddress, underWindowLimit } from '../lib/rate-limit.js';
 import { dispatchOutbox } from '../sign/email.js';
 import {
-  allSignersSigned,
+  commitDecline,
+  commitSignature,
   createDocument,
   getDocument,
   getEvents,
@@ -35,10 +36,10 @@ import {
   insertOutbox,
   insertSigner,
   listDocuments,
+  markSealedRecord,
   pendingInvites,
   recordViewedOnce,
-  updateDocumentStatus,
-  updateSignerStatus,
+  voidDocumentRecord,
   type SignFieldRow,
   type SignSignerRow,
 } from '../sign/store.js';
@@ -175,7 +176,7 @@ async function event(
     signerId: options.signerId ?? null,
     kind,
     at: Date.now(),
-    ipHash: await ipHashFor(clientAddress(c), documentId),
+    ipHash: await ipHashFor(clientAddress(c), documentId, c.env.SIGN_TOKEN_KEY),
     ...(options.detail !== undefined ? { detail: options.detail } : {}),
     documentHash: options.documentHash ?? null,
   });
@@ -342,6 +343,7 @@ signRoutes.post('/api/sign/documents', async (c) => {
       signed_at: null,
       declined_at: null,
       decline_reason: null,
+      signature_key: null,
     };
     signerRows.push(row);
     links.push({
@@ -519,10 +521,24 @@ signRoutes.post('/api/sign/documents/:id/void', async (c) => {
   if (doc.status === 'void') return c.json({ ok: true, status: 'void' });
   const body = (await c.req.json().catch(() => ({}))) as { reason?: unknown };
   const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 500) : '';
-  await updateDocumentStatus(c.env.DB, doc.id, 'void', {
-    voidedAt: Date.now(),
-    voidReason: reason || 'Voided by sender',
-  });
+  const commit = await voidDocumentRecord(
+    c.env.DB,
+    doc.id,
+    owner.key,
+    Date.now(),
+    reason || 'Voided by sender',
+  );
+  if (!commit.voided) {
+    if (commit.docStatus === 'void') return c.json({ ok: true, status: 'void' });
+    return fail(
+      c,
+      409,
+      commit.docStatus === 'sealed' ? 'sealed' : 'not_voidable',
+      commit.docStatus === 'sealed'
+        ? 'A sealed document cannot be voided.'
+        : 'This document has already completed signing and cannot be voided.',
+    );
+  }
   await event(c, doc.id, 'voided', {
     documentHash: doc.document_hash,
     detail: reason ? { reason } : undefined,
@@ -601,7 +617,8 @@ signRoutes.get('/api/sign/documents/:id/signatures', async (c) => {
   const signatures: { signerId: string; name: string; email: string | null; signedAt: number | null; pngBase64: string }[] = [];
   for (const signer of signers) {
     if (signer.status !== 'signed') continue;
-    const object = await c.env.DOCUMENTS.get(`sign/${doc.id}/signature-${signer.id}.png`);
+    const key = signer.signature_key ?? `sign/${doc.id}/signature-${signer.id}.png`;
+    const object = await c.env.DOCUMENTS.get(key);
     if (!object) continue;
     signatures.push({
       signerId: signer.id,
@@ -637,21 +654,45 @@ signRoutes.put('/api/sign/documents/:id/sealed', async (c) => {
   if (!c.env.DOCUMENTS) return fail(c, 503, 'sign_storage_unavailable', 'Storage is not configured.');
   const doc = await getDocument(c.env.DB, c.req.param('id'), owner.key);
   if (!doc) return fail(c, 404, 'not_found', 'No such document.');
-  if (doc.status !== 'signed' && doc.status !== 'sealed') {
-    return fail(c, 409, 'not_ready', 'Every signer must finish before the sealed PDF can be stored.');
-  }
   const sealedHash = readSha256(c.req.header('x-sealed-hash'));
   if (!sealedHash) return fail(c, 400, 'invalid_hash', 'The sealed hash is missing or malformed.');
+  if (doc.status === 'sealed') {
+    if (doc.sealed_hash === sealedHash) return c.json({ ok: true, sealedHash });
+    return fail(
+      c,
+      409,
+      'sealed_mismatch',
+      'This document already has a different sealed file. Sealing is not replaceable.',
+    );
+  }
+  if (doc.status !== 'signed') {
+    return fail(c, 409, 'not_ready', 'Every signer must finish before the sealed PDF can be stored.');
+  }
   const bytes = new Uint8Array(await c.req.arrayBuffer());
   if (bytes.byteLength < 5 || !isPdf(bytes)) return fail(c, 400, 'not_pdf', 'The sealed upload is not a PDF.');
   if (bytes.byteLength > MAX_SEALED_BYTES) return fail(c, 413, 'file_too_large', 'The sealed PDF is too large.');
-  const key = `sign/${doc.id}/sealed.pdf`;
+  // A per-hash key means two concurrent seal attempts cannot overwrite each
+  // other's bytes before the conditional D1 write decides which one wins.
+  const key = `sign/${doc.id}/sealed-${sealedHash}.pdf`;
   await c.env.DOCUMENTS.put(key, bytes, { httpMetadata: { contentType: 'application/pdf' } });
-  await updateDocumentStatus(c.env.DB, doc.id, 'sealed', {
-    sealedKey: key,
-    sealedHash,
-    sealedAt: Date.now(),
-  });
+  let commit: Awaited<ReturnType<typeof markSealedRecord>>;
+  try {
+    commit = await markSealedRecord(c.env.DB, doc.id, owner.key, key, sealedHash, Date.now());
+  } catch (error) {
+    await c.env.DOCUMENTS.delete(key).catch(() => undefined);
+    throw error;
+  }
+  if (!commit.sealed) {
+    if (commit.doc?.sealed_hash !== sealedHash) await c.env.DOCUMENTS.delete(key);
+    return fail(
+      c,
+      409,
+      commit.mismatch ? 'sealed_mismatch' : 'not_ready',
+      commit.mismatch
+        ? 'This document already has a different sealed file. Sealing is not replaceable.'
+        : 'The document changed while sealing. Refresh the dashboard and try again.',
+    );
+  }
   await event(c, doc.id, 'sealed', { documentHash: sealedHash, detail: { originalHash: doc.document_hash } });
   return c.json({ ok: true, sealedHash });
 });
@@ -676,7 +717,7 @@ signRoutes.get('/api/sign/session/:token', async (c) => {
     signer.document_id,
     signer.id,
     Date.now(),
-    await ipHashFor(clientAddress(c), signer.document_id),
+    await ipHashFor(clientAddress(c), signer.document_id, c.env.SIGN_TOKEN_KEY),
     c.req.header('user-agent'),
   );
   const fields = (await getFields(c.env.DB, signer.document_id)).filter(
@@ -753,19 +794,37 @@ signRoutes.post('/api/sign/session/:token/sign', async (c) => {
     return fail(c, 413, 'signature_too_large', 'The signature image is too large.');
   }
 
-  const key = `sign/${signer.document_id}/signature-${signer.id}.png`;
+  const key = `sign/${signer.document_id}/signature-${signer.id}-${crypto.randomUUID()}.png`;
   await c.env.DOCUMENTS.put(key, bytes, { httpMetadata: { contentType: 'image/png' } });
   const now = Date.now();
-  await updateSignerStatus(c.env.DB, signer.id, 'signed', now);
+  let commit: Awaited<ReturnType<typeof commitSignature>>;
+  try {
+    commit = await commitSignature(c.env.DB, signer.document_id, signer.id, now, key);
+  } catch (error) {
+    await c.env.DOCUMENTS.delete(key).catch(() => undefined);
+    throw error;
+  }
+  if (!commit.signed) {
+    await c.env.DOCUMENTS.delete(key);
+    const closed = commit.docStatus === 'void' || commit.docStatus === 'declined' || commit.docStatus === 'expired';
+    return fail(
+      c,
+      closed ? 410 : 409,
+      closed ? 'link_closed' : 'not_signable',
+      closed
+        ? 'This signing request was closed before the signature was recorded.'
+        : 'This signature request is no longer open.',
+    );
+  }
+
   await event(c, signer.document_id, 'signed', {
     signerId: signer.id,
     documentHash: signer.doc_document_hash,
     detail: { signatureBytes: bytes.byteLength },
   });
 
-  const allSigned = await allSignersSigned(c.env.DB, signer.document_id);
+  const allSigned = commit.docStatus === 'signed' || commit.docStatus === 'sealed';
   if (allSigned) {
-    await updateDocumentStatus(c.env.DB, signer.document_id, 'signed');
     await event(c, signer.document_id, 'signed', {
       documentHash: signer.doc_document_hash,
       detail: { allSigned: true },
@@ -785,13 +844,20 @@ signRoutes.post('/api/sign/session/:token/decline', async (c) => {
   }
   const body = (await c.req.json().catch(() => ({}))) as { reason?: unknown };
   const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 500) : '';
-  await updateSignerStatus(c.env.DB, signer.id, 'declined', Date.now(), reason);
+  const commit = await commitDecline(c.env.DB, signer.document_id, signer.id, Date.now(), reason);
+  if (!commit.declined) {
+    return fail(
+      c,
+      409,
+      'not_signable',
+      'This signature request is no longer open.',
+    );
+  }
   await event(c, signer.document_id, 'declined', {
     signerId: signer.id,
     documentHash: signer.doc_document_hash,
     detail: reason ? { reason } : undefined,
   });
-  await updateDocumentStatus(c.env.DB, signer.document_id, 'declined');
   return c.json({ ok: true, status: 'declined' });
 });
 

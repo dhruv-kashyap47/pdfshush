@@ -30,8 +30,13 @@ the sender's jurisdiction.
 - `SIGN_TOKEN_KEY` (64 hex characters, 32 bytes) encrypts the signer token for
   reminder emails. With no key the workflow still runs; reminders do not contain
   a link, and the sender uses the copyable invite link.
+- The same key peppers the stored IP hash (`SHA-256("sign-ip:" + key + ":" + ip
+  + ":" + documentId)`). Without it the salt is the document id alone, which is
+  still not a plaintext address but is weaker against an offline dictionary.
 - Rotating `SIGN_TOKEN_KEY` invalidates stored ciphertext, not the hashed lookup:
-  existing links keep working, but future reminders cannot include them.
+  existing links keep working, but future reminders cannot include them, and new
+  IP hashes use the new pepper (old audit rows remain readable but not
+  comparable).
 
 Generate the key with:
 
@@ -51,6 +56,14 @@ npx wrangler secret put SIGN_TOKEN_KEY
   it or create a new request.
 - A link is single-use in effect: once the signer is `signed`, the sign endpoint
   returns `409 not_signable`.
+- Signing and voiding are conditional writes in one D1 batch. A sign request that
+  read `sent` before a void cannot mark the signer or document signed afterwards;
+  the signature is deleted and the request answers `410 link_closed`. Two
+  signers signing at once both land, and the second batch promotes the document
+  to `signed`.
+- A signer's signature is stored under a per-attempt R2 key, and that key is
+  written to D1 only by the winning conditional update. A replay cannot overwrite
+  an already-accepted signature PNG.
 
 ## Rate limits and abuse
 
@@ -75,8 +88,15 @@ plaintext address and cannot be trivially rainbow-tabled across documents.
 
 - R2 keys are unguessable and private:
   `sign/<documentId>/original.pdf`,
-  `sign/<documentId>/signature-<signerId>.png`,
-  `sign/<documentId>/sealed.pdf`.
+  `sign/<documentId>/signature-<signerId>-<attempt>.png` (key stored in
+  `sign_signers.signature_key`; pre-0008 rows use the old stable name),
+  `sign/<documentId>/sealed-<sealedHash>.pdf`.
+- Sealing is one-way: a sealed document cannot be replaced with different bytes.
+  The dashboard fetches the original, checks its SHA-256 against the hash recorded
+  at upload, seals in the PDF worker, hashes the result and uploads that hash. A
+  changed original stops the client before it seals. The edge Worker verifies the
+  PDF magic and stores the sealed hash; an identical retry is idempotent, a
+  different hash on a sealed document is `409 sealed_mismatch`.
 - Do not enable public access, a custom domain or a public bucket URL for the
   documents bucket. The only read path is a Worker route that checks a token.
 - `SIGN_RETENTION_DAYS` (30 by default) sets `retention_until`. The Cron sweep
@@ -89,6 +109,16 @@ plaintext address and cannot be trivially rainbow-tabled across documents.
   signer timestamps, short hashed IPs and the event trail. The sealed hash is
   stored in D1 and shown in the dashboard; it is not embedded in the PDF because
   hashing the final bytes is necessarily the last step.
+
+## Audit-log tamper resistance
+
+D1 rows are mutable by anyone with database access: the audit page is a record,
+not a cryptographic certificate. There is no hash chain or server-side HMAC over
+the event rows. The sealed file's SHA-256 is stored in D1 and shown in the
+dashboard, and the audit page records the original hash and the events that were
+in D1 at sealing time; a database administrator who edits events and the sender
+who fabricates the audit page are outside this MVP's threat model. Do not present
+the result as a qualified signature or as tamper-evident evidence.
 
 ## Sealing boundary
 

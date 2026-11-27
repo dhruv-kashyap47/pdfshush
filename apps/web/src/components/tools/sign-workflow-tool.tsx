@@ -26,9 +26,9 @@ import {
   clampFieldRect,
   createSignDocument,
   describeSignError,
-  fetchOwnerPdf,
   fetchSealedPdf,
   fetchSignatureBundle,
+  fetchVerifiedOriginal,
   formatDateTime,
   formatDocumentStatus,
   formatSignerStatus,
@@ -341,7 +341,12 @@ export function SignWorkflowTool() {
       const bundle = await fetchSignatureBundle(doc.document.id, ownerToken);
       if (bundle.signatures.length === 0) throw new Error('No signatures were stored.');
       setSealing({ phase: 'Downloading the original PDF', ratio: 0.1 });
-      const original = await fetchOwnerPdf(doc.document.id, ownerToken, sealAbort.current.signal);
+      const original = await fetchVerifiedOriginal(
+        doc.document.id,
+        ownerToken,
+        bundle.document.documentHash,
+        sealAbort.current.signal,
+      );
 
       const signatureIndex = new Map(
         bundle.signatures.map((signature, index) => [signature.signerId, index + 1]),

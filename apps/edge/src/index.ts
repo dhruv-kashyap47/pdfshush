@@ -45,7 +45,7 @@ export default {
     ctx.waitUntil(
       (async () => {
         const now = Date.now();
-        const [auth, sponsors, drafts, events, accounts, sign] = await Promise.all([
+        const [auth, sponsors, drafts, events, accounts, quotas, sign] = await Promise.all([
           new D1AuthStore(env.DB).purgeExpired(now),
           new D1SponsorStore(env.DB).expireDue(),
           new D1SponsorStore(env.DB).purgeDrafts(),
@@ -54,7 +54,7 @@ export default {
           env.DB.prepare(`DELETE FROM quota_counters WHERE expires_at <= ?`).bind(now).run(),
           cronSign(env, now),
         ]);
-        console.log('purged expired rows', { auth, sponsors, drafts, events, accounts, sign });
+        console.log('purged expired rows', { auth, sponsors, drafts, events, accounts, quotas, sign });
       })().catch((error: unknown) => console.error('purge failed', error)),
     );
   },

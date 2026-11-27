@@ -42,8 +42,8 @@ export function ownerKey(ownerToken: string): Promise<string> {
   return sha256Hex(`sign-owner:${ownerToken}`);
 }
 
-export function ipHashFor(ip: string, documentId: string): Promise<string> {
-  return sha256Hex(`sign-ip:${ip}:${documentId}`);
+export function ipHashFor(ip: string, documentId: string, pepper?: string): Promise<string> {
+  return sha256Hex(`sign-ip:${pepper?.trim() ?? ''}:${ip}:${documentId}`);
 }
 
 /** Empty string when no valid key is configured. */
