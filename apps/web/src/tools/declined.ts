@@ -15,14 +15,6 @@ export interface DeclinedCopy {
 }
 
 export const DECLINED_COPY: Record<string, DeclinedCopy> = {
-  'pdf-to-word': {
-    what: 'would convert a PDF into an editable Word document, keeping headings, paragraphs and reading order.',
-    why: 'The engine has a measured reading-order model, but a faithful .docx also needs styles, lists, tables and font mapping. A naive export would open in Word looking nothing like the original, so it is not shipped.',
-    alternative: {
-      slug: 'pdf-to-text',
-      note: 'extracts the same text and labels it as plain text instead of pretending to be a Word file.',
-    },
-  },
   'pdf-to-excel': {
     what: 'would detect tables in a PDF and write the rows and columns into a spreadsheet.',
     why: 'Table detection and cell de-duplication are a separate problem from text extraction. A text dump into cells produces wrong numbers, which is worse than no tool.',

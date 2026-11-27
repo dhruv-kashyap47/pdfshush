@@ -51,6 +51,7 @@
     "test:e2e:deskew": "node tests/support/preflight.mjs && node tests/e2e/deskew.mjs",
     "test:e2e:ocr": "node tests/support/preflight.mjs && node tests/e2e/ocr.mjs",
     "test:e2e:word-to-pdf": "node tests/support/preflight.mjs && node tests/e2e/word-to-pdf.mjs",
+    "test:e2e:pdf-to-word": "node tests/support/preflight.mjs && node tests/e2e/pdf-to-word.mjs",
     "test:e2e:sprint6": "node tests/support/preflight.mjs && node tests/e2e/sprint6-trust.mjs",
     "test:bundle": "node tests/bundle-boundary.mjs",
     "test:guardrails": "node tests/guardrails.mjs && node tests/guardrails.mjs --self-test",

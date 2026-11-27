@@ -1029,6 +1029,25 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
     ],
     related: ['pdf-to-word', 'compress-pdf', 'merge-pdf'],
   },
+
+  'pdf-to-word': {
+    title: 'PDF to Word Converter Online Free – .docx | PDFShush',
+    description:
+      "Convert PDF to an editable Word .docx free in your browser. Headings, lists, bold and italic are rebuilt from the PDF reading order, with scanned pages flagged. No upload.",
+    h1: 'PDF to Word Converter Online Free',
+    keywords: ['pdf to word', 'pdf to docx', 'convert pdf to word free', 'editable pdf to word'],
+    benefit: 'Rebuild a PDF as an editable .docx with headings and lists.',
+    summary:
+      'PDF to Word reads the PDF in this tab, uses the same reading-order engine as the editor, and writes a real .docx: paragraphs, headings, lists, bold/italic, basic font mapping and inline images. It is not a pixel-identical copy. Columns can linearize, floating images move inline, and exact line spacing is not preserved. A scanned PDF has no text to convert; the tool flags those pages and points to OCR, which adds a selectable layer you can convert afterwards.',
+    audience:
+      'People who need to edit a contract or report they only have as a PDF, and offices turning a fixed document back into a working draft.',
+    steps: [
+      'Choose a PDF that has a text layer.',
+      'Convert; the reading order, headings and basic styles are rebuilt.',
+      'Download the .docx, then fix the layout Word could not infer.',
+    ],
+    related: ['word-to-pdf', 'ocr-pdf', 'pdf-to-text'],
+  },
 };
 
 /** Fallback so a newly registered live tool still gets a usable page. */

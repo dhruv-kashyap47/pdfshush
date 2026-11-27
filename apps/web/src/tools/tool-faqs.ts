@@ -1423,6 +1423,34 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
         'No. The .docx is rendered and captured in this browser tab, and the PDF is assembled locally. Nothing is uploaded.',
     },
   ],
+
+  'pdf-to-word': [
+    {
+      question: 'How do I convert a PDF to Word?',
+      answer:
+        'Choose a PDF, then press Convert to Word. The tool reads the page text and structure in this tab and builds a real .docx with headings, lists, bold/italic and inline images.',
+    },
+    {
+      question: 'Will the Word file look exactly like the PDF?',
+      answer:
+        'No. It preserves reading order and basic structure, not the pixel layout. Columns can linearize, floating images move inline, and spacing changes. Treat the result as an editable draft and fix the layout in Word.',
+    },
+    {
+      question: 'What about a scanned PDF?',
+      answer:
+        'A scan has no text layer, so the .docx would be mostly empty. The tool flags those pages and links to OCR; run OCR first, then convert the searchable PDF.',
+    },
+    {
+      question: 'Are tables and images preserved?',
+      answer:
+        'Images are cropped from a page render and placed inline near the following paragraph, up to 30 per run. Tables are kept as text lines unless the layout engine identified the table structure.',
+    },
+    {
+      question: 'Is the PDF uploaded?',
+      answer:
+        'No. Text extraction runs in the browser worker and the .docx is assembled on this device. Nothing is uploaded.',
+    },
+  ],
 };
 
 /** The FAQ for a slug, or an empty list when the tool has not shipped yet. */

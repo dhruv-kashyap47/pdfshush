@@ -13,6 +13,7 @@ import { NUpTool } from '@/components/tools/n-up-tool';
 import { OcrTool } from '@/components/tools/ocr-tool';
 import { ProtectPdfTool } from '@/components/tools/protect-pdf-tool';
 import { PdfToImagesTool } from '@/components/tools/pdf-to-images-tool';
+import { PdfToWordTool } from '@/components/tools/pdf-to-word-tool';
 import { RotateTool } from '@/components/tools/rotate-tool';
 import { SplitByPagesTool } from '@/components/tools/split-by-pages-tool';
 import { SplitHalfTool } from '@/components/tools/split-half-tool';
@@ -183,6 +184,8 @@ const LIVE_BODIES: Record<string, ComponentType> = {
   // Convert-to-PDF batch (2026-11-27): DOCX is rendered in the tab, then the
   // page images are packaged by the worker.
   'word-to-pdf': WordToPdfTool,
+  // Convert-from-PDF batch (2026-11-27): the layout engine plus a lazy .docx.
+  'pdf-to-word': PdfToWordTool,
 };
 
 export function ToolPage() {
