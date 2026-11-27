@@ -7,6 +7,7 @@
  */
 
 import type { D1Database } from '../env.js';
+import { appendEvent } from './chain.js';
 
 export type SignStatus =
   | 'draft'
@@ -73,6 +74,9 @@ export interface SignEventRow {
   ip_hash: string | null;
   detail: string | null;
   document_hash: string | null;
+  /** Null for rows written before 0009 or while SIGN_TOKEN_KEY was absent. */
+  prev_hash: string | null;
+  chain_hash: string | null;
 }
 
 export interface SignOutboxRow {
@@ -175,23 +179,23 @@ export async function insertEvent(
     detail?: unknown;
     documentHash?: string | null;
   },
+  signTokenKey?: string,
 ): Promise<void> {
-  await db
-    .prepare(
-      `INSERT INTO sign_events (id, document_id, signer_id, kind, at, ip_hash, detail, document_hash)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .bind(
-      row.id,
-      row.documentId,
-      row.signerId ?? null,
-      row.kind,
-      row.at,
-      row.ipHash ?? null,
-      row.detail === undefined ? null : JSON.stringify(row.detail),
-      row.documentHash ?? null,
-    )
-    .run();
+  await appendEvent(
+    db,
+    {
+      id: row.id,
+      documentId: row.documentId,
+      signerId: row.signerId ?? null,
+      kind: row.kind,
+      at: row.at,
+      ipHash: row.ipHash ?? null,
+      // Sign the exact text stored, not a later re-serialization of it.
+      detail: row.detail === undefined ? null : JSON.stringify(row.detail),
+      documentHash: row.documentHash ?? null,
+    },
+    signTokenKey,
+  );
 }
 
 export async function insertOutbox(
@@ -268,7 +272,9 @@ export async function getFields(db: D1Database, documentId: string): Promise<Sig
 
 export async function getEvents(db: D1Database, documentId: string): Promise<SignEventRow[]> {
   const result = await db
-    .prepare(`SELECT * FROM sign_events WHERE document_id = ? ORDER BY at ASC`)
+    .prepare(
+      `SELECT * FROM sign_events WHERE document_id = ? ORDER BY at ASC, rowid ASC`,
+    )
     .bind(documentId)
     .all<SignEventRow>();
   return result.results;
@@ -443,6 +449,7 @@ export async function recordViewedOnce(
   at: number,
   ipHash: string,
   userAgent: string | undefined,
+  signTokenKey?: string,
 ): Promise<void> {
   const existing = await db
     .prepare(
@@ -451,15 +458,19 @@ export async function recordViewedOnce(
     .bind(documentId, signerId)
     .first<{ hit: number }>();
   if (existing) return;
-  await insertEvent(db, {
-    id: crypto.randomUUID(),
-    documentId,
-    signerId,
-    kind: 'viewed',
-    at,
-    ipHash,
-    detail: userAgent ? { userAgent: userAgent.slice(0, 300) } : undefined,
-  });
+  await insertEvent(
+    db,
+    {
+      id: crypto.randomUUID(),
+      documentId,
+      signerId,
+      kind: 'viewed',
+      at,
+      ipHash,
+      detail: userAgent ? { userAgent: userAgent.slice(0, 300) } : undefined,
+    },
+    signTokenKey,
+  );
 }
 
 export async function getOutbox(db: D1Database, id: string): Promise<SignOutboxRow | null> {

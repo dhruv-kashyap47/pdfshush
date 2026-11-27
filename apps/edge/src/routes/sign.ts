@@ -21,6 +21,7 @@ import type { Env } from '../env.js';
 import { fail, sameOriginRequest, webOrigin } from '../lib/http.js';
 import { clientAddress, underWindowLimit } from '../lib/rate-limit.js';
 import { dispatchOutbox } from '../sign/email.js';
+import { verifyEventChain } from '../sign/chain.js';
 import {
   commitDecline,
   commitSignature,
@@ -170,16 +171,20 @@ async function event(
     detail?: unknown;
   } = {},
 ): Promise<void> {
-  await insertEvent(c.env.DB, {
-    id: crypto.randomUUID(),
-    documentId,
-    signerId: options.signerId ?? null,
-    kind,
-    at: Date.now(),
-    ipHash: await ipHashFor(clientAddress(c), documentId, c.env.SIGN_TOKEN_KEY),
-    ...(options.detail !== undefined ? { detail: options.detail } : {}),
-    documentHash: options.documentHash ?? null,
-  });
+  await insertEvent(
+    c.env.DB,
+    {
+      id: crypto.randomUUID(),
+      documentId,
+      signerId: options.signerId ?? null,
+      kind,
+      at: Date.now(),
+      ipHash: await ipHashFor(clientAddress(c), documentId, c.env.SIGN_TOKEN_KEY),
+      ...(options.detail !== undefined ? { detail: options.detail } : {}),
+      documentHash: options.documentHash ?? null,
+    },
+    c.env.SIGN_TOKEN_KEY,
+  );
 }
 
 function publicSigner(signer: SignSignerRow) {
@@ -463,11 +468,12 @@ signRoutes.get('/api/sign/documents/:id', async (c) => {
   if (!owner) return fail(c, 401, 'owner_required', 'This browser has no signing-workspace key yet.');
   const doc = await getDocument(c.env.DB, c.req.param('id'), owner.key);
   if (!doc) return fail(c, 404, 'not_found', 'No such document in this workspace.');
-  const [signers, fields, events, invites] = await Promise.all([
+  const [signers, fields, events, invites, auditChain] = await Promise.all([
     getSigners(c.env.DB, doc.id),
     getFields(c.env.DB, doc.id),
     getEvents(c.env.DB, doc.id),
     pendingInvites(c.env.DB, doc.id),
+    verifyEventChain(c.env.DB, doc.id, c.env.SIGN_TOKEN_KEY),
   ]);
   const outbox = await Promise.all(invites.map((invite) => getOutbox(c.env.DB, invite.id)));
   const pendingLinks = outbox
@@ -507,6 +513,7 @@ signRoutes.get('/api/sign/documents/:id', async (c) => {
     signers: signers.map(publicSigner),
     fields: fields.map(publicField),
     events,
+    auditChain,
     pendingLinks,
     emailConfigured: emailConfigured(c.env),
   });
@@ -719,6 +726,7 @@ signRoutes.get('/api/sign/session/:token', async (c) => {
     Date.now(),
     await ipHashFor(clientAddress(c), signer.document_id, c.env.SIGN_TOKEN_KEY),
     c.req.header('user-agent'),
+    c.env.SIGN_TOKEN_KEY,
   );
   const fields = (await getFields(c.env.DB, signer.document_id)).filter(
     (field) => field.signer_id === signer.id,

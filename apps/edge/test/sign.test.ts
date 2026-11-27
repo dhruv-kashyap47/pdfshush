@@ -572,3 +572,117 @@ describe('sign workflow', () => {
     expect(row?.sent_at).toBeNull();
   });
 });
+
+describe('sign audit chain', () => {
+  interface DetailBody {
+    auditChain: {
+      state: 'intact' | 'broken' | 'unchained' | 'unverifiable';
+      chained: number;
+      legacy: number;
+      brokenAt?: number;
+      brokenEventId?: string;
+      keyed: boolean;
+    };
+    events: { id: string; kind: string; at: number }[];
+  }
+
+  async function detail(id: string, targetEnv: Env = env) {
+    const response = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/documents/${id}`, { headers: ownerHeaders() }),
+      targetEnv as never,
+      executionContext as never,
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()) as DetailBody;
+  }
+
+  function eventRows(id: string) {
+    return db.sqlite
+      .prepare('SELECT id, kind, at FROM sign_events WHERE document_id = ? ORDER BY at ASC, rowid ASC')
+      .all(id) as { id: string; kind: string; at: number }[];
+  }
+
+  /** Adds a third event (viewed) so a middle-row deletion is testable. */
+  async function createdWithViewed(): Promise<{ id: string; token: string }> {
+    const created = (await (await createDocument()).json()) as {
+      id: string;
+      signers: { link: string }[];
+    };
+    const token = tokenFrom(created.signers[0]!.link);
+    const session = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/session/${token}`),
+      env as never,
+      executionContext as never,
+    );
+    expect(session.status).toBe(200);
+    return { id: created.id, token };
+  }
+
+  it('verifies an untouched chain when the owner opens the audit page', async () => {
+    const created = await createdWithViewed();
+    const body = await detail(created.id);
+    expect(body.auditChain.state).toBe('intact');
+    expect(body.auditChain.keyed).toBe(true);
+    expect(body.auditChain.chained).toBe(body.events.length);
+    expect(body.auditChain.legacy).toBe(0);
+  });
+
+  it('reports the event where a row was edited', async () => {
+    const created = await createdWithViewed();
+    const events = eventRows(created.id);
+    const target = events[1]!;
+    db.sqlite.prepare(`UPDATE sign_events SET kind = 'forged' WHERE id = ?`).run(target.id);
+
+    const body = await detail(created.id);
+    expect(body.auditChain.state).toBe('broken');
+    expect(body.auditChain.brokenEventId).toBe(target.id);
+    expect(body.auditChain.brokenAt).toBe(2);
+  });
+
+  it('reports the gap when a middle row is deleted', async () => {
+    const created = await createdWithViewed();
+    const events = eventRows(created.id);
+    const removed = events[1]!;
+    const next = events[2]!;
+    db.sqlite.prepare('DELETE FROM sign_events WHERE id = ?').run(removed.id);
+
+    const body = await detail(created.id);
+    expect(body.auditChain.state).toBe('broken');
+    expect(body.auditChain.brokenEventId).toBe(next.id);
+  });
+
+  it('reports a reordered trail as broken', async () => {
+    const created = await createdWithViewed();
+    const events = eventRows(created.id);
+    const first = events[0]!;
+    const last = events[events.length - 1]!;
+    const firstAt = first.at;
+    const lastAt = last.at === firstAt ? firstAt + 1 : last.at;
+    db.sqlite.prepare('UPDATE sign_events SET at = ? WHERE id = ?').run(lastAt, first.id);
+    db.sqlite.prepare('UPDATE sign_events SET at = ? WHERE id = ?').run(firstAt, last.id);
+
+    const body = await detail(created.id);
+    expect(body.auditChain.state).toBe('broken');
+  });
+
+  it('degrades gracefully for a document with no chain', async () => {
+    const created = await createdWithViewed();
+    db.sqlite
+      .prepare('UPDATE sign_events SET prev_hash = NULL, chain_hash = NULL WHERE document_id = ?')
+      .run(created.id);
+
+    const body = await detail(created.id);
+    expect(body.auditChain.state).toBe('unchained');
+    expect(body.auditChain.chained).toBe(0);
+    expect(body.auditChain.legacy).toBe(body.events.length);
+  });
+
+  it('records events but reports them unverifiable without a key', async () => {
+    env = testEnv(db, { DOCUMENTS: r2 }) as Env;
+    const created = (await (await createDocument()).json()) as { id: string };
+    const body = await detail(created.id);
+    expect(body.auditChain.state).toBe('unchained');
+    expect(body.auditChain.keyed).toBe(false);
+    expect(body.auditChain.legacy).toBe(body.events.length);
+  });
+});
