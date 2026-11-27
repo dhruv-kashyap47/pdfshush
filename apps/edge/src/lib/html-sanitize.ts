@@ -154,4 +154,3 @@ export function htmlHasVisibleContent(html: string): boolean {
 export function htmlByteLength(value: string): number {
   return new TextEncoder().encode(value).byteLength;
 }
-

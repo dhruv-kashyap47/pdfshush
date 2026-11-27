@@ -49,4 +49,3 @@ describe('HTML to PDF guards', () => {
     expect(mapHtmlToPdfError(413, { code: 'html_too_large' }).kind).toBe('too_large');
   });
 });
-

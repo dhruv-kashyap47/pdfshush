@@ -252,4 +252,3 @@ htmlToPdfRoutes.post('/api/html-to-pdf', async (c) => {
     },
   });
 });
-

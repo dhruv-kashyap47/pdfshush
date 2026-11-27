@@ -1165,4 +1165,3 @@ export function toolSeoFor(slug: string, name: string, description: string): Too
     }
   );
 }
-

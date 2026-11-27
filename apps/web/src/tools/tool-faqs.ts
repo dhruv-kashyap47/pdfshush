@@ -1602,5 +1602,3 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
 export function faqsFor(slug: string): readonly ToolFaqItem[] {
   return TOOL_FAQS[slug] ?? [];
 }
-
-

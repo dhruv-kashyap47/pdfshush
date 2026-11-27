@@ -379,5 +379,3 @@ export function HtmlToPdfTool() {
     </div>
   );
 }
-
-
