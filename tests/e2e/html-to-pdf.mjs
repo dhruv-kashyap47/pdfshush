@@ -74,7 +74,7 @@ async function main() {
     await page.getByText('Not switched on for this deployment', { exact: true }).waitFor({ timeout: 60_000 });
     check('upload path reaches the same graceful state', true);
 
-    console.log('\n3. 1 MB guard');
+    console.log('\n3. 512 KB guard');
     await page.getByRole('tab', { name: 'Paste HTML' }).click();
     await page.locator('#html-source').fill('x'.repeat(1_000_100));
     await page.getByTestId('html-to-pdf-run').click();
@@ -99,5 +99,6 @@ main().catch((error) => {
   console.error(error);
   process.exit(1);
 });
+
 
 

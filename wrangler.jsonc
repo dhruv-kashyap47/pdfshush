@@ -160,11 +160,13 @@
 
     // Sign workflow. Link TTL and retention are small on purpose; the Cron
     // sweep deletes R2 objects and D1 rows at retention. Email is off until a
-    // sender domain is onboarded and SIGN_FROM_EMAIL is set.
+    // sender domain is onboarded and SIGN_FROM_EMAIL is set. The token key is a
+    // secret: npx wrangler secret put SIGN_TOKEN_KEY (openssl rand -hex 32).
     "SIGN_LINK_TTL_DAYS": "14",
     "SIGN_RETENTION_DAYS": "30",
     "SIGN_DAILY_DOCS_PER_IP": "10",
     "SIGN_MAX_DOC_BYTES": "20971520",
+    // "SIGN_FROM_EMAIL": "sign@pdfshush.com",
 
     // Billing. Dodo Payments is the merchant of record, so it owns tax and
     // receipts; this Worker only creates checkouts and verifies webhooks.
