@@ -150,6 +150,12 @@ async function drawAuditPage(doc: PDFDocument, audit: SealAudit): Promise<void> 
     8,
     { gap: 10 },
   );
+  write(
+    'The stored event rows are chained with HMAC-SHA256 under a key held by the sender’s server. This detects edits to the database by anyone without that key. It is still not a qualified electronic signature and not a certificate.',
+    body,
+    8,
+    { gap: 10 },
+  );
 
   write('Signers', bold, 12, { gap: 4 });
   for (const signer of audit.signers) {
@@ -179,7 +185,7 @@ async function drawAuditPage(doc: PDFDocument, audit: SealAudit): Promise<void> 
 
   y -= 8;
   write(
-    'This page is part of the sealed PDF. It records actions reported by the signing flow; it is not a cryptographic signature or a certificate-authority timestamp.',
+    'This page is part of the sealed PDF. It records actions reported by the signing flow and the chained audit rows; it is not a cryptographic signature, a qualified electronic signature or a certificate-authority timestamp.',
     body,
     7.5,
   );
