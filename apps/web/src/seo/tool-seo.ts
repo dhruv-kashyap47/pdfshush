@@ -1048,6 +1048,25 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
     ],
     related: ['word-to-pdf', 'ocr-pdf', 'pdf-to-text'],
   },
+
+  'pdf-to-ppt': {
+    title: 'PDF to PowerPoint Online Free – Image Slides | PDFShush',
+    description:
+      "Turn a PDF into a PowerPoint deck online free: one sharp image per slide, a 16:9 or page-shaped deck, and no upload. Slides are pictures, not editable text.",
+    h1: 'PDF to PowerPoint Online Free',
+    keywords: ['pdf to ppt', 'pdf to powerpoint', 'pdf to slides', 'pdf to pptx online free'],
+    benefit: 'Turn each page into a high-resolution slide.',
+    summary:
+      'PDF to PowerPoint renders each page in the browser and places it on its own slide. The deck is honest about what it is: a picture of the page, not an editable reconstruction. That is the right choice for a report, a poster or a portfolio that must look exactly like the PDF, and the wrong choice if you need to edit the words in PowerPoint. Choose 16:9 for a normal projector deck or match the first page for a portrait document.',
+    audience:
+      'People presenting a PDF report, turning a portfolio into slides, or dropping a document into a meeting deck without retyping it.',
+    steps: [
+      'Choose a PDF and pick 16:9 or a deck shaped like the first page.',
+      'Convert; every page is rendered and placed on its own slide.',
+      'Download the .pptx and present it.',
+    ],
+    related: ['pdf-to-jpg', 'pdf-to-word', 'compress-pdf'],
+  },
 };
 
 /** Fallback so a newly registered live tool still gets a usable page. */

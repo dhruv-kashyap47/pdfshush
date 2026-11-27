@@ -13,6 +13,7 @@ import { NUpTool } from '@/components/tools/n-up-tool';
 import { OcrTool } from '@/components/tools/ocr-tool';
 import { ProtectPdfTool } from '@/components/tools/protect-pdf-tool';
 import { PdfToImagesTool } from '@/components/tools/pdf-to-images-tool';
+import { PdfToPptTool } from '@/components/tools/pdf-to-ppt-tool';
 import { PdfToWordTool } from '@/components/tools/pdf-to-word-tool';
 import { RotateTool } from '@/components/tools/rotate-tool';
 import { SplitByPagesTool } from '@/components/tools/split-by-pages-tool';
@@ -186,6 +187,8 @@ const LIVE_BODIES: Record<string, ComponentType> = {
   'word-to-pdf': WordToPdfTool,
   // Convert-from-PDF batch (2026-11-27): the layout engine plus a lazy .docx.
   'pdf-to-word': PdfToWordTool,
+  // Convert-from-PDF batch: one image per slide, lazy pptxgenjs.
+  'pdf-to-ppt': PdfToPptTool,
 };
 
 export function ToolPage() {

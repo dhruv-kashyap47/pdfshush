@@ -23,14 +23,6 @@ export const DECLINED_COPY: Record<string, DeclinedCopy> = {
       note: 'gives you the cell text in reading order; you keep the column structure yourself.',
     },
   },
-  'pdf-to-ppt': {
-    what: 'would turn each page into an editable slide.',
-    why: '“Editable” means reconstructing the page as text, shapes and images. A JPEG wrapped in a .pptx is a picture of a slide, not an editable one, and we will not label it otherwise.',
-    alternative: {
-      slug: 'pdf-to-jpg',
-      note: 'renders one image per page at a width you choose, ready to drop into a deck.',
-    },
-  },
   'html-to-pdf': {
     what: 'would render a URL or an HTML file into a print-perfect PDF.',
     why: 'It needs a headless browser on a server, plus SSRF protection and a network policy. That is a server product, not a browser tool, so it cannot sit behind the “nothing is uploaded” promise.',

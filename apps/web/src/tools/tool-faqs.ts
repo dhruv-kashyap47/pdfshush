@@ -1451,6 +1451,34 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
         'No. Text extraction runs in the browser worker and the .docx is assembled on this device. Nothing is uploaded.',
     },
   ],
+
+  'pdf-to-ppt': [
+    {
+      question: 'How do I turn a PDF into PowerPoint slides?',
+      answer:
+        'Choose a PDF and press Convert to PowerPoint. Every page is rendered as a high-resolution image and placed on its own slide in a .pptx file.',
+    },
+    {
+      question: 'Are the slides editable?',
+      answer:
+        'No. Each slide is a picture of the page, so you cannot click the text and retype it. If you need editable slides, convert to Word first or rebuild the deck from the PDF text.',
+    },
+    {
+      question: 'Should I choose 16:9 or match the first page?',
+      answer:
+        'Choose 16:9 for a normal projector deck. Choose match-the-first-page for a portrait report or a document whose shape matters; later pages of a different shape are letterboxed.',
+    },
+    {
+      question: 'Will links and animations survive?',
+      answer:
+        'No. The output is an image per slide, so links, animations, transitions and speaker notes from the PDF are not carried over.',
+    },
+    {
+      question: 'Is the PDF uploaded?',
+      answer:
+        'No. Pages are rendered in this browser tab and the .pptx is assembled locally. Nothing is uploaded.',
+    },
+  ],
 };
 
 /** The FAQ for a slug, or an empty list when the tool has not shipped yet. */

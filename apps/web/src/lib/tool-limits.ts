@@ -29,6 +29,7 @@ import {
 } from '@pdfshush/pdf-core';
 import { WORD_TO_PDF_LIMITS } from '@/lib/convert/docx-guard';
 import { PDF_TO_WORD_LIMITS } from '@/lib/convert/pdf-to-word-plan';
+import { PDF_TO_PPT_LIMITS } from '@/lib/convert/pdf-to-ppt-plan';
 
 const { client, tool, ai } = LIMITS;
 
@@ -89,6 +90,7 @@ export const TOOL_LIMIT_NOTES: Record<string, string> = {
   'ocr-pdf': `Up to ${OCR_LIMITS.maxPages} pages per run. The first run downloads about 15 MB of recognizer and English language data once, then works offline; recognition is English-only and probabilistic. Pages that already have a text layer are kept untouched.`,
   'word-to-pdf': `Up to ${WORD_TO_PDF_LIMITS.maxPages} pages and ${mb(WORD_TO_PDF_LIMITS.maxFileBytes)} per .docx. Pages are captured as 2× JPEGs, so text is not selectable unless you enable OCR; table-of-contents and field values are captured as Word last cached them.`,
   'pdf-to-word': `Up to ${client.maxPages} pages per run. Text, headings, lists, basic bold/italic and up to ${PDF_TO_WORD_LIMITS.maxImages} inline images; columns, floats and exact spacing are not reproduced, and a scan needs OCR first.`,
+  'pdf-to-ppt': `Up to ${PDF_TO_PPT_LIMITS.maxPages} pages per run, each rendered at ${PDF_TO_PPT_LIMITS.renderWidthPx.toLocaleString()} px wide. Every slide is an image: text, tables and charts are not editable in PowerPoint.`,
 };
 
 /** Falls back to the global client ceiling for a slug we forgot to describe. */

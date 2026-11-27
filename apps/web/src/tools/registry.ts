@@ -169,6 +169,8 @@ const LIVE = new Set([
   'word-to-pdf',
   // Convert batch (2026-11-27): reading-order layout -> real .docx.
   'pdf-to-word',
+  // Convert batch (2026-11-27): one rendered page per slide.
+  'pdf-to-ppt',
 ]);
 
 /**
@@ -243,6 +245,7 @@ const TOOL_NEXT: Record<string, string[]> = {
   // Convert batch (2026-11-27).
   'word-to-pdf': ['pdf-to-word', 'compress-pdf', 'merge-pdf'],
   'pdf-to-word': ['word-to-pdf', 'ocr-pdf', 'pdf-to-text'],
+  'pdf-to-ppt': ['pdf-to-jpg', 'pdf-to-word', 'compress-pdf'],
 };
 
 const tool = (
