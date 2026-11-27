@@ -1479,6 +1479,34 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
         'No. Pages are rendered in this browser tab and the .pptx is assembled locally. Nothing is uploaded.',
     },
   ],
+
+  'pdf-to-excel': [
+    {
+      question: 'How do I convert a PDF table to Excel?',
+      answer:
+        'Choose a PDF with a text layer, press Extract tables, then review the detected grid and its confidence score. If it looks right, download the .xlsx; each table gets its own sheet.',
+    },
+    {
+      question: 'Why do I see a preview before the download?',
+      answer:
+        'Because a wrong number copied into a spreadsheet is worse than no number. The preview lets you compare the detected cells with the PDF before you rely on the file.',
+    },
+    {
+      question: 'What does the confidence score mean?',
+      answer:
+        'It describes how strongly the rows and columns agree with the ruling lines and text geometry. It is not a guarantee that every cell is correct, so check the values that matter.',
+    },
+    {
+      question: 'Will currency and dates become numbers?',
+      answer:
+        'No. Currency, dates, leading-zero IDs and ambiguous values stay as text on purpose. Plain numbers and percentages become numeric cells; formulas are never written.',
+    },
+    {
+      question: 'Are merged cells and scans supported?',
+      answer:
+        'A merged header above a ruled table is recovered as a merged cell. A scan has no text layer, so run OCR first. Whitespace-only columns can still be missed, and the tool says when it finds no table.',
+    },
+  ],
 };
 
 /** The FAQ for a slug, or an empty list when the tool has not shipped yet. */

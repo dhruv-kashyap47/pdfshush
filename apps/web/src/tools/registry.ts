@@ -171,6 +171,8 @@ const LIVE = new Set([
   'pdf-to-word',
   // Convert batch (2026-11-27): one rendered page per slide.
   'pdf-to-ppt',
+  // Convert batch (2026-11-27): benchmarked tables -> XLSX.
+  'pdf-to-excel',
 ]);
 
 /**
@@ -246,6 +248,7 @@ const TOOL_NEXT: Record<string, string[]> = {
   'word-to-pdf': ['pdf-to-word', 'compress-pdf', 'merge-pdf'],
   'pdf-to-word': ['word-to-pdf', 'ocr-pdf', 'pdf-to-text'],
   'pdf-to-ppt': ['pdf-to-jpg', 'pdf-to-word', 'compress-pdf'],
+  'pdf-to-excel': ['pdf-to-text', 'pdf-to-word', 'ocr-pdf'],
 };
 
 const tool = (

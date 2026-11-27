@@ -13,6 +13,7 @@ import { NUpTool } from '@/components/tools/n-up-tool';
 import { OcrTool } from '@/components/tools/ocr-tool';
 import { ProtectPdfTool } from '@/components/tools/protect-pdf-tool';
 import { PdfToImagesTool } from '@/components/tools/pdf-to-images-tool';
+import { PdfToExcelTool } from '@/components/tools/pdf-to-excel-tool';
 import { PdfToPptTool } from '@/components/tools/pdf-to-ppt-tool';
 import { PdfToWordTool } from '@/components/tools/pdf-to-word-tool';
 import { RotateTool } from '@/components/tools/rotate-tool';
@@ -189,6 +190,8 @@ const LIVE_BODIES: Record<string, ComponentType> = {
   'pdf-to-word': PdfToWordTool,
   // Convert-from-PDF batch: one image per slide, lazy pptxgenjs.
   'pdf-to-ppt': PdfToPptTool,
+  // Convert-from-PDF batch: benchmarked table detection and a tiny XLSX writer.
+  'pdf-to-excel': PdfToExcelTool,
 };
 
 export function ToolPage() {

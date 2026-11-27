@@ -15,14 +15,6 @@ export interface DeclinedCopy {
 }
 
 export const DECLINED_COPY: Record<string, DeclinedCopy> = {
-  'pdf-to-excel': {
-    what: 'would detect tables in a PDF and write the rows and columns into a spreadsheet.',
-    why: 'Table detection and cell de-duplication are a separate problem from text extraction. A text dump into cells produces wrong numbers, which is worse than no tool.',
-    alternative: {
-      slug: 'pdf-to-text',
-      note: 'gives you the cell text in reading order; you keep the column structure yourself.',
-    },
-  },
   'html-to-pdf': {
     what: 'would render a URL or an HTML file into a print-perfect PDF.',
     why: 'It needs a headless browser on a server, plus SSRF protection and a network policy. That is a server product, not a browser tool, so it cannot sit behind the “nothing is uploaded” promise.',

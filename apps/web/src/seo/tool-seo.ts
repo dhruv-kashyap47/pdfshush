@@ -1067,6 +1067,25 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
     ],
     related: ['pdf-to-jpg', 'pdf-to-word', 'compress-pdf'],
   },
+
+  'pdf-to-excel': {
+    title: 'PDF to Excel Converter Online Free – Tables | PDFShush',
+    description:
+      "Convert PDF tables to Excel free in your browser. Detect rows and columns, preview the grid with a confidence score, then download a real .xlsx. No upload.",
+    h1: 'PDF to Excel Converter Online Free',
+    keywords: ['pdf to excel', 'pdf to xlsx', 'pdf table to excel', 'convert pdf table to spreadsheet'],
+    benefit: 'Pull ruled or aligned tables into a real spreadsheet.',
+    summary:
+      'PDF to Excel finds tables from ruling lines and text geometry, builds a grid, and writes an .xlsx with one sheet per table. You see the detected rows, columns and a confidence score before the download, because a wrong number in a spreadsheet is worse than an empty one. Numbers are converted only when the whole cell parses safely; currency, dates, leading-zero IDs and ambiguous values stay as text. A scan needs OCR first.',
+    audience:
+      'Finance and operations teams pulling a report table into Excel, students extracting a results table, and anyone retyping numbers from a PDF by hand.',
+    steps: [
+      'Choose a PDF with a real text layer.',
+      'Extract tables and review the preview and confidence score.',
+      'Download the .xlsx and check the cells that matter.',
+    ],
+    related: ['pdf-to-text', 'pdf-to-word', 'ocr-pdf'],
+  },
 };
 
 /** Fallback so a newly registered live tool still gets a usable page. */

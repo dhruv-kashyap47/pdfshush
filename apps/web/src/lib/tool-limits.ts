@@ -30,6 +30,7 @@ import {
 import { WORD_TO_PDF_LIMITS } from '@/lib/convert/docx-guard';
 import { PDF_TO_WORD_LIMITS } from '@/lib/convert/pdf-to-word-plan';
 import { PDF_TO_PPT_LIMITS } from '@/lib/convert/pdf-to-ppt-plan';
+import { PDF_TO_EXCEL_LIMITS } from '@/lib/convert/pdf-to-excel-plan';
 
 const { client, tool, ai } = LIMITS;
 
@@ -91,6 +92,7 @@ export const TOOL_LIMIT_NOTES: Record<string, string> = {
   'word-to-pdf': `Up to ${WORD_TO_PDF_LIMITS.maxPages} pages and ${mb(WORD_TO_PDF_LIMITS.maxFileBytes)} per .docx. Pages are captured as 2× JPEGs, so text is not selectable unless you enable OCR; table-of-contents and field values are captured as Word last cached them.`,
   'pdf-to-word': `Up to ${client.maxPages} pages per run. Text, headings, lists, basic bold/italic and up to ${PDF_TO_WORD_LIMITS.maxImages} inline images; columns, floats and exact spacing are not reproduced, and a scan needs OCR first.`,
   'pdf-to-ppt': `Up to ${PDF_TO_PPT_LIMITS.maxPages} pages per run, each rendered at ${PDF_TO_PPT_LIMITS.renderWidthPx.toLocaleString()} px wide. Every slide is an image: text, tables and charts are not editable in PowerPoint.`,
+  'pdf-to-excel': `Up to ${PDF_TO_EXCEL_LIMITS.maxPages} pages and ${PDF_TO_EXCEL_LIMITS.maxTables} tables per run, ${PDF_TO_EXCEL_LIMITS.maxRowsPerSheet.toLocaleString()} rows per sheet. Numbers are converted only when the whole cell parses safely; confidence is structural and the preview is shown before download.`,
 };
 
 /** Falls back to the global client ceiling for a slug we forgot to describe. */
