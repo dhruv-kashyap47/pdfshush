@@ -1,10 +1,12 @@
 /**
- * Surfaces archived with the server tier (2026-11-26).
+ * Surfaces that are not available on this deployment.
  *
- * The pages stay reachable — links and search results should land on an honest
- * answer, not a 404 — but they are absent from the catalog, menus and sitemap.
- * The copy says "not available on this deployment", never "coming soon": the
- * code exists in `archive/`, and it returns when a paid host returns.
+ * The server-tier pages were archived on 2026-11-26; Sign & route joins them
+ * while the deployment has no R2 binding. The pages stay reachable — links and
+ * search results should land on an honest answer, not a 404 — but they are
+ * absent from the catalog, menus and sitemap. The copy says "not available on
+ * this deployment", never "coming soon": the server-tier code exists in
+ * `archive/`, and the sign code stays in the tree behind its switch.
  */
 
 export interface ArchivedCopy {
@@ -26,6 +28,17 @@ export const ARCHIVED_COPY: Record<string, ArchivedCopy> = {
     alternative: {
       slug: 'batch-run',
       note: 'applies one browser-side operation to a whole folder of PDFs, with no upload.',
+    },
+  },
+  'sign-workflow': {
+    title: 'Send a PDF for Signature - Paused on This Deployment | PDFShush',
+    description:
+      'Sign & route needs object storage, which this zero-cost deployment does not enable. Fill & Sign still signs a PDF entirely in your browser, with no upload and no links.',
+    what: 'collects signatures through unique expiring links, records an audit trail, and seals the finished PDF.',
+    why: 'It is the only surface here that stores documents between visits: the PDF, each signature image and the sealed copy live in Cloudflare R2, and the email reminders need a queue. This deployment deliberately runs without R2 or a paid queue, so the workflow is off and no signing links are issued. Fill & Sign does the same job on one device without storing anything.',
+    alternative: {
+      slug: 'fill-sign',
+      note: 'fills and signs a PDF in this browser, then downloads the result immediately.',
     },
   },
   api: {

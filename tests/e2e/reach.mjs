@@ -146,7 +146,6 @@ const newlyLive = [
   'pdf-to-ppt',
   'word-to-pdf',
   'html-to-pdf',
-  'sign-workflow',
   'convert-batch',
 ];
 for (const slug of newlyLive) {
@@ -164,7 +163,9 @@ for (const slug of newlyLive) {
   );
 }
 
-const archivedTools = ['workflows', 'api', 'mcp'];
+// Sign & route is paused until object storage (R2) exists; like the server-tier
+// surfaces, its permanent page must be noindex and stay out of the home catalog.
+const archivedTools = ['workflows', 'api', 'mcp', 'sign-workflow'];
 for (const slug of archivedTools) {
   const route = `/tools/${slug}`;
   const page = await text(route);

@@ -20,6 +20,14 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
+// Sign & route is off while the deployment has no R2 bucket. Keep the suite in
+// the tree, but skip it unless the operator explicitly re-enabled the feature.
+if (process.env.SIGN_ROUTE_E2E !== '1') {
+  console.log('Sign & route E2E skipped: the feature is disabled until R2 is available.');
+  console.log('After enabling SIGN_ROUTE_ENABLED=on and the DOCUMENTS binding, run with SIGN_ROUTE_E2E=1.');
+  process.exit(0);
+}
+
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:5173';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');

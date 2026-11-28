@@ -92,33 +92,26 @@
     }
   ],
 
-  // Sign-workflow storage. Create both once before the first deploy:
+  // Sign & route is off on this zero-cost deployment: it is the only surface
+  // that needs R2 (the original, signatures and the sealed file) plus the email
+  // queue. Neither binding is declared here, so the Worker answers 404 for
+  // `/api/sign/*` and the web catalog hides the tool. The implementation stays
+  // in the tree. To re-enable it:
+  //
   //   npx wrangler r2 bucket create pdfshush-documents
   //   npx wrangler queues create pdfshush-sign-email
-  "r2_buckets": [
-    {
-      "binding": "DOCUMENTS",
-      "bucket_name": "pdfshush-documents"
-    }
-  ],
-  "queues": {
-    "producers": [
-      {
-        "binding": "SIGN_EMAIL_QUEUE",
-        "queue": "pdfshush-sign-email"
-      }
-    ],
-    "consumers": [
-      {
-        "queue": "pdfshush-sign-email",
-        "max_batch_size": 10,
-        "max_retries": 3
-      }
-    ]
-  },
-  // Optional until a sending domain is onboarded. Sends are skipped and the
-  // sender gets copyable links when SIGN_FROM_EMAIL is empty.
-  "send_email": [{ "name": "EMAIL" }],
+  //
+  // then restore the `r2_buckets`, `queues` and `send_email` blocks here, set
+  // `SIGN_ROUTE_ENABLED` to "on", and restore the web surfaces (registry
+  // `LIVE` entry, `/sign/:token` route, FAQ and limit copy). See
+  // `apps/edge/src/sign/feature.ts` for the full list.
+  //
+  // "r2_buckets": [{ "binding": "DOCUMENTS", "bucket_name": "pdfshush-documents" }],
+  // "queues": {
+  //   "producers": [{ "binding": "SIGN_EMAIL_QUEUE", "queue": "pdfshush-sign-email" }],
+  //   "consumers": [{ "queue": "pdfshush-sign-email", "max_batch_size": 10, "max_retries": 3 }]
+  // },
+  // "send_email": [{ "name": "EMAIL" }],
 
   "vars": {
     "WEB_ORIGIN": "https://pdfshush.com",
@@ -158,10 +151,12 @@
     "HTML_TO_PDF_DAILY_CAP": "60",
     "HTML_TO_PDF_IP_DAILY_CAP": "10",
 
-    // Sign workflow. Link TTL and retention are small on purpose; the Cron
-    // sweep deletes R2 objects and D1 rows at retention. Email is off until a
-    // sender domain is onboarded and SIGN_FROM_EMAIL is set. The token key is a
-    // secret: npx wrangler secret put SIGN_TOKEN_KEY (openssl rand -hex 32).
+    // Sign workflow. The feature is off on this deployment (see the storage
+    // block above); these values are kept so re-enabling needs only the
+    // bindings and the switch. The Cron sweep still expires old D1 rows, and
+    // deletes R2 objects only when the DOCUMENTS binding exists. The token key
+    // is a secret: npx wrangler secret put SIGN_TOKEN_KEY (openssl rand -hex 32).
+    "SIGN_ROUTE_ENABLED": "off",
     "SIGN_LINK_TTL_DAYS": "14",
     "SIGN_RETENTION_DAYS": "30",
     "SIGN_DAILY_DOCS_PER_IP": "10",

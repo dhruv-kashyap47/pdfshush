@@ -151,8 +151,14 @@ export interface Env {
    * Sign workflow. R2 stores the original, signatures and sealed file; D1
    * stores state and the audit trail. The queue and email binding are optional:
    * without them the sender still gets copyable links.
+   *
+   * R2 is not part of the zero-cost deployment, so the whole surface is off
+   * unless `SIGN_ROUTE_ENABLED` is "on" *and* this binding exists. See
+   * `sign/feature.ts` for the re-enable steps.
    */
   DOCUMENTS?: R2Bucket;
+  /** Explicit kill switch for Sign & route. `"on"` plus DOCUMENTS enables it. */
+  SIGN_ROUTE_ENABLED?: string;
   SIGN_EMAIL_QUEUE?: Queue<{ outboxId: string }>;
   EMAIL?: SendEmail;
   /** A verified sender address, e.g. `sign@pdfshush.com`. */

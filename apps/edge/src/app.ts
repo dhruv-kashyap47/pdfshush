@@ -19,8 +19,23 @@ import { htmlToPdfRoutes } from './routes/html-to-pdf.js';
 import { metaRoutes } from './routes/meta.js';
 import { signRoutes } from './routes/sign.js';
 import { sponsorRoutes } from './routes/sponsors.js';
+import { signRouteEnabled } from './sign/feature.js';
 
 export const app = new Hono<AppEnv>();
+
+/**
+ * Sign & route is off on the zero-cost deployment because it needs R2. Keep the
+ * routes registered (the implementation stays easy to re-enable) but answer the
+ * same 404 as any unknown API path while the switch or the binding is absent.
+ * The gate runs before the body-size middleware so a disabled endpoint does not
+ * parse or buffer anything.
+ */
+const signGate: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (signRouteEnabled(c.env)) return next();
+  return fail(c, 404, 'not_found', 'No such endpoint.');
+};
+app.use('/api/sign', signGate);
+app.use('/api/sign/*', signGate);
 
 /**
  * Declaration-level body ceiling.

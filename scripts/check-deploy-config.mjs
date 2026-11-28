@@ -69,6 +69,36 @@ if (!/^VITE_SITE_ORIGIN=https:\/\/pdfshush\.com$/m.test(production)) {
   fail('apps/web/.env.production must set VITE_SITE_ORIGIN=https://pdfshush.com.');
 }
 
+/*
+ * Sign & route is the only R2 consumer. Keep the switch and the bindings in
+ * lockstep: the zero-cost deployment must not require an R2 bucket, and a
+ * deployment that turns the switch on must actually have one.
+ */
+const signSwitch =
+  /^\s*"SIGN_ROUTE_ENABLED"\s*:\s*"([^"]*)"/m.exec(wrangler)?.[1] ?? 'off';
+const hasR2 = /^\s*"r2_buckets"\s*:/m.test(wrangler);
+const hasSignQueue = /^\s*"queues"\s*:/m.test(wrangler);
+const hasEmail = /^\s*"send_email"\s*:/m.test(wrangler);
+if (signSwitch === 'on') {
+  if (!hasR2) {
+    fail('SIGN_ROUTE_ENABLED is "on" but wrangler.jsonc has no r2_buckets.DOCUMENTS binding.');
+  }
+} else {
+  if (hasR2) {
+    fail(
+      'wrangler.jsonc declares r2_buckets while Sign & Route is off. ' +
+        'Remove the binding or set SIGN_ROUTE_ENABLED to "on".',
+    );
+  }
+  if (hasSignQueue || hasEmail) {
+    fail(
+      'wrangler.jsonc declares the sign email queue/EMAIL binding while Sign & Route is off. ' +
+        'Remove them or set SIGN_ROUTE_ENABLED to "on".',
+    );
+  }
+  note('Sign & Route is off: no R2, queue or email binding is required.');
+}
+
 const model = /"AI_MANAGED_MODEL"\s*:\s*"([^"]*)"/.exec(wrangler)?.[1];
 if (!model) {
   note('AI_MANAGED_MODEL is empty; managed AI stays off (BYOK still works).');

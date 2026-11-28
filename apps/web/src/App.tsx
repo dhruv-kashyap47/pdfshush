@@ -69,7 +69,10 @@ const SponsorPage = lazy(() =>
 const PricingPage = lazy(() =>
   import('@/pages/pricing').then((module) => ({ default: module.PricingPage })),
 );
-const SignPage = lazy(() => import('@/pages/sign').then((module) => ({ default: module.SignPage })));
+// Sign & route is paused until R2 is available. The signer page and its API
+// client stay in the tree; restore this lazy import with the route below when
+// the feature returns.
+// const SignPage = lazy(() => import('@/pages/sign').then((module) => ({ default: module.SignPage })));
 
 function ToolPageFallback() {
   return (
@@ -287,14 +290,17 @@ const router = createBrowserRouter([
         ),
       },
       { path: 'account', element: <AccountPage /> },
-      {
-        path: 'sign/:token',
-        element: (
-          <Suspense fallback={<PageFallback />}>
-            <SignPage />
-          </Suspense>
-        ),
-      },
+      // Sign & route is disabled on the zero-cost deployment: signing links
+      // cannot be created without R2, so `/sign/:token` is not a route here.
+      // Re-enable by restoring this block with the lazy import above.
+      // {
+      //   path: 'sign/:token',
+      //   element: (
+      //     <Suspense fallback={<PageFallback />}>
+      //       <SignPage />
+      //     </Suspense>
+      //   ),
+      // },
       /*
        * Guides. Static segments rank above the `:slug` keyword-guide route
        * below, so /guides is never treated as a landing page.

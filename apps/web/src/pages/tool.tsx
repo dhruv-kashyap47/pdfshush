@@ -200,6 +200,8 @@ const LIVE_BODIES: Record<string, ComponentType> = {
   // Automate batch: a bounded queue over the live client-side conversions.
   'convert-batch': ConvertBatchTool,
   // Sign workflow (2026-11-27): D1 + R2 + queue/cron, sealed in the worker.
+  // The registry marks it archived until R2 is available, so this body is kept
+  // ready but unreachable.
   'sign-workflow': SignWorkflowTool,
 };
 

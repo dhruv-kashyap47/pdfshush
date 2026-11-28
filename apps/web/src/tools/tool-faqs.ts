@@ -1568,39 +1568,6 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
         'No. Every listed conversion runs in this browser tab; the ZIP is assembled locally. HTML to PDF is the separate upload tool and is not part of a batch.',
     },
   ],
-
-  'sign-workflow': [
-    {
-      question: 'How do I send a PDF for signature?',
-      answer:
-        'Upload the PDF, add each signer, place a signature field for them, then create the links. Each signer opens a unique link, reviews the pages, draws a signature, and submits it.',
-    },
-    {
-      question: 'Do signers need an account?',
-      answer:
-        'No. The unique link is the credential. It expires after 14 days and stops working if the sender voids the document.',
-    },
-    {
-      question: 'Where is the document stored?',
-      answer:
-        'The PDF and signature images are stored in Cloudflare R2; signing state and the audit trail are in D1. Documents are deleted 30 days after sending, or sooner if the sender voids them.',
-    },
-    {
-      question: 'Is this a legally binding e-signature?',
-      answer:
-        'It records a signing action with a timestamp and a hashed IP, and the sealed PDF includes an audit page. It is not a certificate-authority signature or a qualified e-signature; whether it satisfies a particular law depends on your jurisdiction and the agreement.',
-    },
-    {
-      question: 'What happens after everyone signs?',
-      answer:
-        'The sender opens the dashboard and seals the PDF in the browser worker. The sealed file, including the audit page, is uploaded back and can be downloaded by the sender and by signers through their links.',
-    },
-    {
-      question: 'Can I cancel a request?',
-      answer:
-        'Yes. Voiding a document stops every signing link immediately and records the action in the audit trail. A sealed document cannot be voided.',
-    },
-  ],
 };
 
 /** The FAQ for a slug, or an empty list when the tool has not shipped yet. */

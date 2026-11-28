@@ -32,7 +32,6 @@ import { PDF_TO_WORD_LIMITS } from '@/lib/convert/pdf-to-word-plan';
 import { PDF_TO_PPT_LIMITS } from '@/lib/convert/pdf-to-ppt-plan';
 import { PDF_TO_EXCEL_LIMITS } from '@/lib/convert/pdf-to-excel-plan';
 import { BATCH_LIMITS } from '@/lib/convert/batch-plan';
-import { SIGN_LIMITS } from '@/lib/sign-workflow';
 
 const { client, tool, ai } = LIMITS;
 
@@ -97,7 +96,6 @@ export const TOOL_LIMIT_NOTES: Record<string, string> = {
   'pdf-to-excel': `Up to ${PDF_TO_EXCEL_LIMITS.maxPages} pages and ${PDF_TO_EXCEL_LIMITS.maxTables} tables per run, ${PDF_TO_EXCEL_LIMITS.maxRowsPerSheet.toLocaleString()} rows per sheet. Numbers are converted only when the whole cell parses safely; confidence is structural and the preview is shown before download.`,
   'html-to-pdf': `Up to 512 KB of HTML per conversion, a 60-second render timeout and one request every 10 seconds. The shared free budget is 60 renders per day (about 10 Browser Run minutes); remote images, stylesheets, fonts and scripts are blocked.`,
   'convert-batch': `Up to ${BATCH_LIMITS.maxFiles} files per batch, two PDF conversions at once (one for Word rendering), and only successful files enter the ZIP. Each file keeps its single-tool limit, so a 25 MB .docx or 100 MB PDF is still the per-file ceiling.`,
-  'sign-workflow': `Up to 20 MB and 80 pages, ${SIGN_LIMITS.maxSigners} signers and ${SIGN_LIMITS.maxFields} fields. Links expire after 14 days; documents and signatures are deleted 30 days after sending. The sender seals the final PDF in this browser, and the sealed hash is recorded.`,
 };
 
 /** Falls back to the global client ceiling for a slug we forgot to describe. */

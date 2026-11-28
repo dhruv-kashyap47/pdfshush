@@ -124,6 +124,21 @@ function ownerHeaders(extra: Record<string, string> = {}): Record<string, string
 }
 
 describe('sign workflow', () => {
+  it('is unreachable unless the switch and object storage are both present', async () => {
+    for (const disabled of [
+      testEnv(db, { SIGN_ROUTE_ENABLED: 'off', DOCUMENTS: r2 }) as Env,
+      testEnv(db, { SIGN_ROUTE_ENABLED: 'on', DOCUMENTS: undefined }) as Env,
+    ]) {
+      const response = await app.fetch(
+        new Request(`${ORIGIN}/api/sign/documents`, { headers: ownerHeaders() }),
+        disabled as never,
+        executionContext as never,
+      );
+      expect(response.status).toBe(404);
+      expect(((await response.json()) as { code: string }).code).toBe('not_found');
+    }
+  });
+
   it('uploads, signs, bundles and seals a document', async () => {
     const created = await createDocument();
     expect(created.status).toBe(201);

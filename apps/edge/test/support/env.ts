@@ -40,6 +40,9 @@ export function testEnv(db: TestD1, overrides: Partial<Env> = {}): Env {
     DODO_PRODUCT_DONATE: PRODUCTS.donate,
     DODO_PRODUCT_SPONSOR_FEATURED: PRODUCTS['sponsor-featured'],
     DODO_PRODUCT_SPONSOR_STANDARD: PRODUCTS['sponsor-standard'],
+    // The sign suites exercise the full workflow, so they opt the feature in
+    // the same way a deployment with R2 would. Production leaves it off.
+    SIGN_ROUTE_ENABLED: 'on',
     ...overrides,
   } as Env;
 }

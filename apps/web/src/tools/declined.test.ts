@@ -42,14 +42,14 @@ describe('catalog decisions', () => {
 
   it('keeps the published counts stable', () => {
     expect(ALL_TOOLS).toHaveLength(58);
-    expect(liveTools()).toHaveLength(55);
+    expect(liveTools()).toHaveLength(54);
     expect(ALL_TOOLS.filter((tool) => tool.status === 'declined')).toHaveLength(0);
-    expect(ALL_TOOLS.filter((tool) => tool.status === 'archived')).toHaveLength(3);
+    expect(ALL_TOOLS.filter((tool) => tool.status === 'archived')).toHaveLength(4);
   });
 
   it('keeps archived surfaces out of the visitor catalog', () => {
     expect(catalogTools().some((tool) => tool.status === 'archived')).toBe(false);
-    expect(catalogTools()).toHaveLength(55);
+    expect(catalogTools()).toHaveLength(54);
   });
 
   it('gives every decision a real reason, not a placeholder', () => {

@@ -177,18 +177,18 @@ const LIVE = new Set([
   'html-to-pdf',
   // Automate batch (2026-11-27): queue over the live client-side conversions.
   'convert-batch',
-  // Sign workflow (2026-11-27): D1 state, R2 documents, audit trail.
-  'sign-workflow',
 ]);
 
 /**
- * Surfaces whose implementation moved to `archive/` with the server tier.
+ * Surfaces that are not available on this deployment: the server-tier tools
+ * that moved to `archive/`, plus Sign & route, which is paused until object
+ * storage (R2) is available. The sign implementation stays in the tree.
  *
  * They keep a permanent URL and an honest explanation, but they are not part of
  * the catalog, the menus, the sitemap or the "live tools" count. A customer PDF
- * tool must never be presented as available when the deployment has no server.
+ * tool must never be presented as available when the deployment cannot run it.
  */
-const ARCHIVED = new Set(['api', 'mcp', 'workflows']);
+const ARCHIVED = new Set(['api', 'mcp', 'workflows', 'sign-workflow']);
 
 /**
  * Cross-pollination: which live tools each live tool should suggest on its
