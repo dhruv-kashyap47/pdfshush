@@ -16,7 +16,7 @@
  * to their own domain.
  */
 
-import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
+import { appendFile, readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import type { Plugin } from 'vite';
 import { faqsFor } from '../src/tools/tool-faqs.ts';
@@ -35,6 +35,7 @@ import {
   WHY_CHOOSE,
 } from '../src/seo/home-content.ts';
 import { TOOL_SEO, toolSeoFor } from '../src/seo/tool-seo.ts';
+import { PREVIEW_HEADERS_RULE, isPreviewOrigin, robotsTxtFor } from './robots.ts';
 import { loadGuides } from './guides.ts';
 import { guidePath, type Guide } from '../src/content/guide-format.ts';
 import { articleSchema } from '../src/seo/article.ts';
@@ -529,6 +530,9 @@ export function prerenderPlugin(options: PrerenderOptions): Plugin {
     async closeBundle() {
       const dist = path.resolve(options.rootDir, 'dist');
       const origin = (options.siteOrigin || DEFAULT_ORIGIN).replace(/\/$/, '');
+      // A workers.dev origin is a staging/preview build: public, but never a
+      // second indexable copy of the site.
+      const preview = isPreviewOrigin(origin);
       const template = await readFile(path.join(dist, 'index.html'), 'utf8');
       const registry = await readFile(
         path.resolve(options.rootDir, 'src/tools/registry.ts'),
@@ -995,7 +999,9 @@ export function prerenderPlugin(options: PrerenderOptions): Plugin {
           image: entry.image,
           imageAlt: entry.imageAlt,
           keywords: entry.keywords,
-          indexable: entry.indexable && !NOT_INDEXABLE.has(entry.route),
+          // A preview origin (workers.dev) is public but must stay out of the
+          // index, so every page it builds is noindex regardless of its shape.
+          indexable: entry.indexable && !NOT_INDEXABLE.has(entry.route) && !preview,
           type: entry.type,
           jsonLd,
         }).replace('<div id="root"></div>', `<div id="root">${staticBody}</div>`);
@@ -1017,7 +1023,7 @@ export function prerenderPlugin(options: PrerenderOptions): Plugin {
       }
 
       const sitemapRoutes = routes.filter(
-        (entry) => entry.indexable && !NOT_INDEXABLE.has(entry.route),
+        (entry) => entry.indexable && !NOT_INDEXABLE.has(entry.route) && !preview,
       );
       const sitemap = [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -1037,17 +1043,12 @@ export function prerenderPlugin(options: PrerenderOptions): Plugin {
         '',
       ].join('\n');
       await writeFile(path.join(dist, 'sitemap.xml'), sitemap);
-      await writeFile(
-        path.join(dist, 'robots.txt'),
-        [
-          'User-agent: *',
-          'Allow: /',
-          'Disallow: /account',
-          'Disallow: /api/',
-          `Sitemap: ${origin}/sitemap.xml`,
-          '',
-        ].join('\n'),
-      );
+      await writeFile(path.join(dist, 'robots.txt'), robotsTxtFor(origin));
+      if (preview) {
+        // `_headers` is applied by Cloudflare Static Assets, so this marks even
+        // the asset-served documents that never reach the Worker.
+        await appendFile(path.join(dist, '_headers'), PREVIEW_HEADERS_RULE).catch(() => undefined);
+      }
       // A top-level 404.html, so a static host answers an unknown URL with a
       // real 404 status instead of the app shell and a 200.
       await writeFile(path.join(dist, '404.html'), notFoundDocument(template));
