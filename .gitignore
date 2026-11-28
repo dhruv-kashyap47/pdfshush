@@ -18,6 +18,9 @@ coverage/
 .dev.vars.*
 !.dev.vars.example
 !**/.dev.vars.example
+# The operator's filled-in staging config (real D1 id, staging origins). The
+# committed `wrangler.staging.jsonc.example` is the template; the copy is local.
+wrangler.staging.jsonc
 .DS_Store
 Thumbs.db
 logs/
