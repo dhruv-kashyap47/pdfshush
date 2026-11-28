@@ -17,6 +17,12 @@ overrides:
   # The shipped MCP bridge is stdio-only, so these are defence in depth.
   hono: ^4.13.16
   '@hono/node-server': ^2.1.6
+  # pptxgenjs 4.0.1 still declares image-size ^1.2.1, whose JXL/HEIF/ICNS
+  # parsers can loop forever on a hostile image (GHSA-5p2g-fcmc-qvqq,
+  # GHSA-w3rx-r6r6-pgpr). The library is not in the shipped browser bundle
+  # (`pptxgenjs/package.json` maps it to false), but the audit gate and any
+  # Node-side use should not carry a known-vulnerable copy.
+  image-size: ^2.0.3
 
 # Explicit build-script decisions (pnpm 11 records them here; the supply-chain
 # stance is "deny by default, opt in per package, with a reason").

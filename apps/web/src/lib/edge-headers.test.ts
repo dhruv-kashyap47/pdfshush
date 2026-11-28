@@ -86,6 +86,16 @@ describe('edge headers', () => {
     expect(cacheControl(assets!)).toBe('public, max-age=31536000, immutable');
   });
 
+  it('denies device permissions no tool needs', () => {
+    const catchAll = rules.find((rule) => rule.path === '/*');
+    const policy = catchAll?.headers
+      .find((header) => header.name.toLowerCase() === 'permissions-policy')
+      ?.value.toLowerCase();
+    expect(policy).toContain('camera=()');
+    expect(policy).toContain('microphone=()');
+    expect(policy).toContain('geolocation=()');
+  });
+
   it('declares the standard PWA meta alongside the Apple-prefixed one', () => {
     // Chrome warns on a document that only has apple-mobile-web-app-capable;
     // iOS Safari is the only reader of the prefixed name, so both stay.

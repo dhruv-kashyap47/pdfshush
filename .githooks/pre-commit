@@ -1,0 +1,11 @@
+#!/bin/sh
+# Fast, local gates only: a credential must never enter a commit, and the
+# privacy guardrails catch accidental logging of document text. The full
+# typecheck, unit suites and build stay in CI.
+set -eu
+
+node scripts/scan-secrets.mjs --self-test >/dev/null
+node scripts/scan-secrets.mjs
+node tests/guardrails.mjs >/dev/null
+
+echo "[pre-commit] secret scan and guardrails passed"

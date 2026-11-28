@@ -61,6 +61,8 @@
     "test:bundle": "node tests/bundle-boundary.mjs",
     "test:guardrails": "node tests/guardrails.mjs && node tests/guardrails.mjs --self-test",
     "test:provenance": "node scripts/check-provenance.mjs",
+    "test:secrets": "node scripts/scan-secrets.mjs",
+    "hooks:install": "git config core.hooksPath .githooks",
     "deps:licenses": "node scripts/gen-third-party-licenses.mjs",
     "seo:audit": "node scripts/seo-audit.mjs",
     "seo:lengths": "node --experimental-strip-types scripts/seo-lengths.mjs",
