@@ -37,4 +37,12 @@ describe('tool FAQs', () => {
       expect(faqsFor(tool.slug), tool.slug).toEqual([]);
     }
   });
+
+  it('states that a batch Excel extraction is unchecked', () => {
+    const entry = faqsFor('convert-batch').find(
+      (item) => item.question === 'Is a batch Excel extraction checked?',
+    );
+    expect(entry).toBeDefined();
+    expect(entry!.answer).toContain('without the single-file preview or confidence score');
+  });
 });

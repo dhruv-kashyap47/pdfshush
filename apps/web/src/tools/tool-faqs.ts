@@ -1558,6 +1558,11 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
         'PDF to Word, PDF to Excel, PDF to PowerPoint, PDF to text, and Word .docx to PDF. Only live client-side conversions are listed; PDF to JPG is excluded because one PDF becomes many images.',
     },
     {
+      question: 'Is a batch Excel extraction checked?',
+      answer:
+        'No. A batch run writes the detected tables directly, without the single-file preview or confidence score. Re-run important tables through PDF to Excel and check the grid before relying on the numbers.',
+    },
+    {
       question: 'Are the files uploaded?',
       answer:
         'No. Every listed conversion runs in this browser tab; the ZIP is assembled locally. HTML to PDF is the separate upload tool and is not part of a batch.',

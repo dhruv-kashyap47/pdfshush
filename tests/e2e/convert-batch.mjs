@@ -107,6 +107,33 @@ async function main() {
     console.log('\n1. PDF → Word: three good files and one failure');
     await page.goto(`${BASE}/tools/convert-batch`, { waitUntil: 'networkidle' });
     await page.getByText('PDF → Word (.docx)').waitFor({ timeout: 15_000 });
+
+    const faq = page.getByTestId('tool-faq');
+    await faq.waitFor({ timeout: 15_000 });
+    const faqText = (await faq.textContent()) ?? '';
+    check(
+      'the batch Excel confidence FAQ renders',
+      faqText.includes('Is a batch Excel extraction checked?') &&
+        faqText.includes('without the single-file preview or confidence score'),
+    );
+    const faqSchema = await waitFor(
+      async () => {
+        const texts = await page
+          .locator('script[type="application/ld+json"]')
+          .evaluateAll((nodes) => nodes.map((node) => node.textContent ?? ''));
+        return (
+          texts.find(
+            (text) =>
+              text.includes('"@type":"FAQPage"') &&
+              text.includes('Is a batch Excel extraction checked?'),
+          ) ?? false
+        );
+      },
+      15_000,
+      'FAQ structured data',
+    );
+    check('FAQ structured data carries the entry', Boolean(faqSchema));
+
     await page.locator('input[type="file"]').setInputFiles([...pdfs, broken]);
     await page.getByRole('button', { name: /Convert 4/ }).click();
 

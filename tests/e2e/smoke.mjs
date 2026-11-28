@@ -1179,7 +1179,7 @@ async function main() {
   } else {
     check(
       'header hides sign-in when the deployment has no accounts',
-      (await signIn.count()) === 0,
+      await waitFor(async () => (await signIn.count()) === 0, 10_000, 'sign-in hidden'),
     );
   }
 

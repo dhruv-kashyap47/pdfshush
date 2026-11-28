@@ -64,6 +64,7 @@ chains unverifiable; that is documented in the runbook and the security note.
 | Sign documents and signatures are stored in R2/D1 for up to 30 days. | Medium | Explicit consent copy; retention sweep; private bucket; no public URL. |
 | Free-tier quotas (R2, Queues, Email, Browser Run, D1) can be exhausted. | Low | Small caps, Cron outbox drain fallback, honest 429/503 states. |
 | PDF → PPT and Word → PDF outputs are raster images; text is not selectable unless OCR is used. | Low | Stated in FAQ, limit notes and batch target descriptions. |
+| Batch PDF → Excel runs without the single-file preview or confidence score. | Low | **Fixed** — owner-approved FAQ entry added to the convert-batch page. |
 
 ## Verification
 
@@ -102,18 +103,16 @@ Every tool still states its honest limits and privacy path on the page:
 - **HTML → PDF** — upload disclosed, 512 KB cap, blocked remote assets, daily
   quota and timeout; no URL mode.
 - **Convert batch** — 20-file cap, per-file ceilings, no upload, honest per-row
-  failure. **One gap:** its PDF → Excel target writes detected tables without the
-  single-file preview/confidence score, and the page does not say that table
-  structure is inferred and unverified. Proposed one-line FAQ addition (not
-  applied, pending owner approval): “Is a batch Excel extraction checked? — No.
-  A batch run writes the detected tables directly, without the single-file
+  failure. **Owner-approved FAQ added:** “Is a batch Excel extraction checked?
+  — No. A batch run writes the detected tables directly, without the single-file
   preview or confidence score. Re-run important tables through PDF to Excel and
   check the grid before relying on the numbers.”
 - **Sign & route** — 20 MB / 80 pages / 10 signers / 40 fields, 14-day links,
   30-day retention, R2 + D1 storage, not a qualified signature; the new audit
   chain states both what it detects and what it does not prove.
 
-No FAQ or warning-panel change was made in this pass.
+One owner-approved FAQ entry was added for the batch Excel gap. No warning
+panel was restored.
 
 ## Deploy
 
@@ -129,4 +128,4 @@ No FAQ or warning-panel change was made in this pass.
 - No production deploy.
 - No pull request opened.
 - No warning panel restored.
-- No FAQ change without owner approval (see the Phase 1 audit).
+- No other FAQ change beyond the owner-approved batch Excel entry.
