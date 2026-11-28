@@ -8,7 +8,7 @@
  */
 
 import { toast } from 'sonner';
-import { LIMITS, MB, formatBytes } from '@pdfshush/pdf-core';
+import { LIMITS, formatBytes } from '@pdfshush/pdf-core';
 
 export type CapacityVerdict =
   | { ok: true; warning?: string }
@@ -81,8 +81,3 @@ export function checkClientCapacity(input: CapacityInput): CapacityVerdict {
   return { ok: true };
 }
 
-/** Convenience for estimates shown in the UI. */
-export function estimateMemoryLabel(bytes: number, pageCount?: number): string {
-  const total = bytes + (pageCount ?? 0) * LIMITS.client.bytesPerRenderedPage;
-  return formatBytes(Math.min(total, 64 * 1024 * MB));
-}

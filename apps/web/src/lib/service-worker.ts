@@ -177,11 +177,3 @@ export async function getServiceWorkerStatus(): Promise<ServiceWorkerStatus> {
     return { supported: true, registered: false, active: false, waiting: false, controlled: first };
   }
 }
-
-/**
- * True only in a build that shipped the worker. The offline e2e suite and the
- * trust page both use this to avoid claiming offline support on the dev server.
- */
-export function isOfflineCapableBuild(): boolean {
-  return import.meta.env.PROD && typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
-}

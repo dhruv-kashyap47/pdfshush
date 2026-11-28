@@ -10,7 +10,6 @@
 import {
   activeProvider,
   AI_PROVIDERS,
-  defaultAiSettings,
   type AiProviderId,
   type AiSettings,
 } from '@pdfshush/ai-provider/browser';
@@ -70,14 +69,6 @@ export function providerUsable(settings: AiSettings, id: AiProviderId): boolean 
  * working.
  */
 export { redactSecrets } from '@pdfshush/ai-provider/browser';
-
-/** The provider the next request would use (falls back to a sane default). */
-export function resolvedProvider(settings: AiSettings): AiProviderId {
-  return activeProvider(settings);
-}
-
-/** A provider's default settings, for copy and reset affordances. */
-export const defaultSettings = defaultAiSettings;
 
 /** True when a request can actually be sent right now. */
 export function aiReady(settings: AiSettings): boolean {

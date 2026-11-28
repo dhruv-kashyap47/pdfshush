@@ -435,10 +435,6 @@ export function catalogTools(): ToolDef[] {
   return catalogCategories().flatMap((category) => category.tools);
 }
 
-export function archivedTools(): ToolDef[] {
-  return ALL_TOOLS.filter((def) => def.status === 'archived');
-}
-
 /** Homepage "Most popular" row, mirroring the Sejda landing grid. */
 export const POPULAR_SLUGS = [
   'edit-pdf',

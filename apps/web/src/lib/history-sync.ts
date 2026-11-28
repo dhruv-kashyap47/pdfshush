@@ -20,10 +20,6 @@ export function setHistorySyncEnabled(value: boolean): void {
   enabled = Boolean(value);
 }
 
-export function historySyncEnabled(): boolean {
-  return enabled;
-}
-
 export async function syncHistoryEntry(entry: RecentEntry): Promise<void> {
   if (!enabled) return;
   try {

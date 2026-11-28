@@ -54,11 +54,6 @@ export function managedAvailable(): Promise<boolean> {
   return probe;
 }
 
-/** Drop the cached probe (tests, or after a server change). */
-export function resetManagedProbe(): void {
-  probe = null;
-}
-
 /** The double-submit CSRF token, when the SPA has one (the API does not require it, but echoes the convention). */
 function csrfHeader(): Record<string, string> {
   const token = csrfToken();

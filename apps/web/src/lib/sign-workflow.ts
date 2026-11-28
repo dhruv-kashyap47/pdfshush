@@ -200,15 +200,6 @@ export function getOwnerToken(): string {
   return token;
 }
 
-export function resetOwnerToken(): string {
-  try {
-    window.localStorage.removeItem(SIGN_LIMITS.ownerStorageKey);
-  } catch {
-    // ignore
-  }
-  return getOwnerToken();
-}
-
 export async function sha256Hex(bytes: ArrayBuffer | Uint8Array): Promise<string> {
   const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data as BufferSource));

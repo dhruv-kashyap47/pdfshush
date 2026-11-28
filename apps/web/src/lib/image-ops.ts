@@ -117,16 +117,6 @@ export function selectionToCrop(
   );
 }
 
-/** Converts a crop stored in pixels back to percentages for the overlay. */
-export function cropToPercent(rect: CropRect, bounds: Dimensions): NormalizedRect {
-  return {
-    x: rect.x / bounds.width,
-    y: rect.y / bounds.height,
-    width: rect.width / bounds.width,
-    height: rect.height / bounds.height,
-  };
-}
-
 export interface ImageFilters {
   /** Percent, 100 = unchanged. */
   brightness: number;

@@ -30,11 +30,6 @@ export interface EventChainFields {
   documentHash: string | null;
 }
 
-export interface ChainRow extends EventChainFields {
-  prev_hash: string | null;
-  chain_hash: string | null;
-}
-
 export interface ChainVerification {
   state: 'intact' | 'broken' | 'unchained' | 'unverifiable';
   /** Rows that carry a chain hash and were checked. */

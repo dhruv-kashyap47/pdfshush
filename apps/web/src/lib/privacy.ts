@@ -16,8 +16,3 @@ export function announceLocalProcessing(pageCount?: number): void {
       : `${pageCount.toLocaleString()} page${pageCount === 1 ? '' : 's'} processed`;
   toast.info(`${subject} on this device · 0 bytes uploaded`, { duration: 6000 });
 }
-
-/** Test hook: forget that we announced (E2E runs one session anyway). */
-export function resetLocalProcessingAnnouncement(): void {
-  announced = false;
-}

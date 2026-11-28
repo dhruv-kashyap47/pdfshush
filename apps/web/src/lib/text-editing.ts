@@ -537,19 +537,6 @@ export function mutateParagraphText(
   return mutations;
 }
 
-/** True when the mutation actually changed the paragraph's display text. */
-export function paragraphMutationChanged(paragraph: Paragraph, text: string): boolean {
-  return text !== paragraphDisplayText(paragraph);
-}
-
-/** Rectangles a selection should paint, already in display points. */
-export function selectionRects(selection: TextSelectionState | null): BBox[] {
-  if (!selection) return [];
-  const rects: BBox[] = [];
-  for (const range of selection.ranges) rects.push(...range.rects);
-  return rects;
-}
-
 /* ------------------------------------------------------- paragraph records */
 
 /** The colour a freshly built paragraph replacement uses when none is chosen. */

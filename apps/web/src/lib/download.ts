@@ -24,7 +24,3 @@ export function downloadBlob(blob: Blob, fileName: string): void {
   anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
-
-export function blobFromBuffer(data: ArrayBuffer, mime: string): Blob {
-  return new Blob([data as BlobPart], { type: mime });
-}

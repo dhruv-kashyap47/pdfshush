@@ -71,7 +71,6 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities';
 import type { EditorObject } from '@pdfshush/pdf-core';
 import { AnimatedContent } from '@/components/reactbits/animated-content';
-import { SpotlightCard } from '@/components/reactbits/spotlight-card';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -1913,33 +1912,6 @@ export function EditorStatusBar({
         </AnimatedContent>
       </div>
     </footer>
-  );
-}
-
-/* ---------------------------------------------------------- selection UI */
-
-export interface SelectionChipProps {
-  label: string;
-  detail?: string;
-  onClear?: () => void;
-}
-
-export function SelectionChip({ label, detail, onClear }: SelectionChipProps) {
-  return (
-    <SpotlightCard
-      className="editor-selection-chip"
-      intensity={0.06}
-      borderGlow={0.5}
-      spotlightSize={140}
-    >
-      <span className="min-w-0 truncate">{label}</span>
-      {detail ? <span className="editor-status-muted truncate">{detail}</span> : null}
-      {onClear ? (
-        <button type="button" className="editor-selection-clear" aria-label="Clear selection" onClick={onClear}>
-          <X className="size-3" />
-        </button>
-      ) : null}
-    </SpotlightCard>
   );
 }
 

@@ -39,12 +39,6 @@ export const HOME_INTRO = [
   `Use it to make a PDF smaller for a 200 KB or 100 KB upload, type on a page with a free PDF editor, combine files into one PDF, cut a long PDF into parts, or turn a PDF into JPG, PNG or text. You can also remove private details, lock a file with a password, open a file you own, fill a form, sign it, or read it in dark mode. The everyday job never needs an upload button.`,
 ];
 
-export interface HomeBenefit {
-  slug: string;
-  name: string;
-  benefit: string;
-}
-
 /**
  * One benefit line per live tool. The list is keyed by registry slug, so the
  * home page can render the catalog in registry order without keeping a second
