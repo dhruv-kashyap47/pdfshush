@@ -88,8 +88,12 @@ function renderInline(escaped: string): string {
     /\[([^\]]+)\]\(([^)\s]+)\)/g,
     (match, label: string, href: string) => {
       // Only site paths and https are link targets. `javascript:` and protocol
-      // relative URLs are dropped rather than sanitised.
-      if (!(href.startsWith('/') || href.startsWith('https://'))) return match;
+      // relative URLs are dropped rather than sanitised. A leading `//` (or
+      // `/\`) is protocol-relative in a browser, so it is an off-site link
+      // even though it starts with a slash.
+      const sitePath =
+        href.startsWith('/') && !href.startsWith('//') && !href.startsWith('/\\');
+      if (!(sitePath || href.startsWith('https://'))) return match;
       return `<a href="${href}">${label}</a>`;
     },
   );

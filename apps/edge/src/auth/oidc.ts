@@ -15,8 +15,12 @@ const GOOGLE_AUTHORIZATION_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/a
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 const GOOGLE_JWKS_URI = 'https://www.googleapis.com/oauth2/v3/certs';
 
-/** Module scope: one key set per isolate, not one per request. */
-const jwks = createRemoteJWKSet(new URL(GOOGLE_JWKS_URI));
+/**
+ * Module scope: one key set per isolate, not one per request. The timeout
+ * bounds a hung key fetch so the callback fails in seconds rather than holding
+ * the Worker until the platform deadline.
+ */
+const jwks = createRemoteJWKSet(new URL(GOOGLE_JWKS_URI), { timeoutDuration: 5_000 });
 
 export interface GoogleProfile {
   /** `sub`: stable and never reused. The only key accounts are linked on. */
@@ -103,6 +107,10 @@ export class GoogleOidc {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: body.toString(),
+      // A stuck provider must not hold the callback open until the platform
+      // timeout; a timeout is a failed sign-in, which the caller already maps
+      // to an opaque retry page.
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) {

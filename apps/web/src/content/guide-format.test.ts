@@ -71,6 +71,12 @@ describe('renderMarkdown', () => {
     expect(html).toContain('&lt;img');
   });
 
+  it('refuses a protocol-relative link that only looks like a site path', () => {
+    const { html } = renderMarkdown('[click](//evil.test/path)');
+    expect(html).not.toContain('href="//evil.test');
+    expect(html).toContain('[click]');
+  });
+
   it('refuses a javascript: link but keeps the text', () => {
     const { html } = renderMarkdown('[click](javascript:alert(1))');
     expect(html).not.toContain('href="javascript');

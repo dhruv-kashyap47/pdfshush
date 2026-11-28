@@ -9,3 +9,6 @@
 *.woff2 binary
 *.ttf binary
 *.otf binary
+
+# A git hook with CRLF after `#!/bin/sh` fails to execute on Unix-like hosts.
+.githooks/* text eol=lf
