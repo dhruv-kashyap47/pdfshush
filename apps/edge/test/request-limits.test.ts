@@ -57,6 +57,23 @@ describe('request body limits', () => {
     expect(((await response.json()) as { code: string }).code).toBe('payload_too_large');
   });
 
+  it('refuses a chunked JSON body over the ceiling without content-length', async () => {
+    const response = await app.fetch(
+      new Request(`${ORIGIN}/api/sponsors/checkout`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, 'content-type': 'application/json' },
+        // Node sends a string body chunked, which is exactly the case the
+        // declared-length middleware cannot see.
+        body: 'x'.repeat(BODY_LIMITS.default + 1),
+      }),
+      env as never,
+      executionContext as never,
+    );
+
+    expect(response.status).toBe(413);
+    expect(((await response.json()) as { code: string }).code).toBe('payload_too_large');
+  });
+
   it('reads bytes up to the ceiling and refuses one over it', async () => {
     const bytes = new Uint8Array([1, 2, 3, 4, 5]);
     const make = () => new Request(`${ORIGIN}/upload`, { method: 'POST', body: bytes });

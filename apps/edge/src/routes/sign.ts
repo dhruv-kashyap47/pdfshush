@@ -22,6 +22,7 @@ import {
   fail,
   readBytesLimited,
   readFormDataLimited,
+  readJsonObjectResult,
   sameOriginRequest,
   webOrigin,
 } from '../lib/http.js';
@@ -67,6 +68,8 @@ const MAX_SIGNERS = 10;
 const MAX_FIELDS = 40;
 const MAX_PAGES = 80;
 const MAX_SIGNATURE_BYTES = 2 * 1024 * 1024;
+/** Base64 expands by 4/3, plus the JSON envelope. */
+const MAX_SIGNATURE_BODY_BYTES = 4 * 1024 * 1024;
 const MAX_SEALED_BYTES = 30 * 1024 * 1024;
 const SIGNER_SESSION_PER_MINUTE = 120;
 /** Multipart headers, field names and the JSON signers/fields scrub. */
@@ -546,7 +549,9 @@ signRoutes.post('/api/sign/documents/:id/void', async (c) => {
   if (!doc) return fail(c, 404, 'not_found', 'No such document in this workspace.');
   if (doc.status === 'sealed') return fail(c, 409, 'sealed', 'A sealed document cannot be voided.');
   if (doc.status === 'void') return c.json({ ok: true, status: 'void' });
-  const body = (await c.req.json().catch(() => ({}))) as { reason?: unknown };
+  const parsed = await readJsonObjectResult(c);
+  if (!parsed.ok) return fail(c, 413, 'payload_too_large', 'That request body is too large.');
+  const body = parsed.body as { reason?: unknown };
   const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 500) : '';
   const commit = await voidDocumentRecord(
     c.env.DB,
@@ -826,7 +831,11 @@ signRoutes.post('/api/sign/session/:token/sign', async (c) => {
     return fail(c, 409, 'not_signable', 'This signature request is no longer open.');
   }
 
-  const body = (await c.req.json().catch(() => ({}))) as { signaturePng?: unknown };
+  const parsed = await readJsonObjectResult(c, MAX_SIGNATURE_BODY_BYTES);
+  if (!parsed.ok) {
+    return fail(c, 413, 'signature_too_large', 'The signature image is too large.');
+  }
+  const body = parsed.body as { signaturePng?: unknown };
   if (typeof body.signaturePng !== 'string') {
     return fail(c, 400, 'signature_required', 'Draw a signature first.');
   }
@@ -896,7 +905,9 @@ signRoutes.post('/api/sign/session/:token/decline', async (c) => {
   if (signer.doc_status !== 'sent' || signer.status !== 'pending') {
     return fail(c, 409, 'not_signable', 'This signature request is no longer open.');
   }
-  const body = (await c.req.json().catch(() => ({}))) as { reason?: unknown };
+  const parsed = await readJsonObjectResult(c);
+  if (!parsed.ok) return fail(c, 413, 'payload_too_large', 'That request body is too large.');
+  const body = parsed.body as { reason?: unknown };
   const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 500) : '';
   const commit = await commitDecline(c.env.DB, signer.document_id, signer.id, Date.now(), reason);
   if (!commit.declined) {

@@ -16,7 +16,7 @@ import { Hono } from 'hono';
 import type { AppEnv } from '../app-env.js';
 import { D1SponsorStore, type DraftInput } from '../db/sponsor-store.js';
 import { dodoConfig, createCheckout, productId } from '../billing/dodo.js';
-import { fail, readJsonObject, sameOriginRequest, webOrigin } from '../lib/http.js';
+import { fail, readJsonObjectResult, sameOriginRequest, webOrigin } from '../lib/http.js';
 import { underHourlyLimit } from '../lib/rate-limit.js';
 import {
   SPONSOR_BLURB_MAX,
@@ -144,7 +144,9 @@ sponsorRoutes.post('/api/sponsors/checkout', async (c) => {
     return fail(c, 429, 'rate_limited', 'Too many checkout attempts. Try again in an hour.');
   }
 
-  const body = await readJsonObject(c);
+  const parsed = await readJsonObjectResult(c);
+  if (!parsed.ok) return fail(c, 413, 'payload_too_large', 'That request body is too large.');
+  const body = parsed.body;
   const slot = sponsorSlot(body.slot);
   if (!slot) return fail(c, 400, 'validation_failed', 'Unknown sponsor slot.');
 

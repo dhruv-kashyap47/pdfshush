@@ -85,6 +85,34 @@ export function sameOriginRequest(c: Context<AppEnv>): boolean {
   return origin === requestOrigin || origin === webOrigin(c.env, c.req.url);
 }
 
+export type JsonObjectRead =
+  | { ok: true; body: Record<string, unknown> }
+  | { ok: false; tooLarge: boolean };
+
+/**
+ * A JSON object body with a hard byte ceiling. Never throws.
+ *
+ * `c.req.json()` buffers whatever the platform accepted, so a chunked request
+ * that omits `content-length` could still make a handler parse an arbitrarily
+ * large body. The bounded read is the second lock behind the middleware.
+ */
+export async function readJsonObjectResult<E extends Env>(
+  c: Context<E>,
+  maxBytes: number = BODY_LIMITS.default,
+): Promise<JsonObjectRead> {
+  const raw = await readTextLimited(c.req.raw, maxBytes);
+  if (raw === undefined) return { ok: false, tooLarge: true };
+  if (raw.trim() === '') return { ok: true, body: {} };
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? { ok: true, body: parsed as Record<string, unknown> }
+      : { ok: true, body: {} };
+  } catch {
+    return { ok: true, body: {} };
+  }
+}
+
 /**
  * A JSON object body, or `{}` for anything else. Never throws.
  *
@@ -93,11 +121,10 @@ export function sameOriginRequest(c: Context<AppEnv>): boolean {
  */
 export async function readJsonObject<E extends Env>(
   c: Context<E>,
+  maxBytes: number = BODY_LIMITS.default,
 ): Promise<Record<string, unknown>> {
-  const parsed = await c.req.json().catch(() => undefined);
-  return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-    ? (parsed as Record<string, unknown>)
-    : {};
+  const result = await readJsonObjectResult(c, maxBytes);
+  return result.ok ? result.body : {};
 }
 
 /**

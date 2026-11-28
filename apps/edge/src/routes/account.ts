@@ -18,7 +18,7 @@ import type { AppEnv } from '../app-env.js';
 import { D1AccountStore, MAX_WORKFLOWS, type NewHistoryEntry } from '../db/account-store.js';
 import { LIMITS } from '@pdfshush/pdf-core/limits';
 import { validateWorkflow, type Workflow } from '@pdfshush/pdf-core/workflow';
-import { SESSION_COOKIE, fail, requireCsrf } from '../lib/http.js';
+import { SESSION_COOKIE, fail, readJsonObject, requireCsrf } from '../lib/http.js';
 import { underHourlyLimit } from '../lib/rate-limit.js';
 import { requireAccount } from '../lib/session.js';
 import { dodoConfig, cancelSubscription, listCustomerPayments } from '../billing/dodo.js';
@@ -41,14 +41,6 @@ accountRoutes.use('*', async (c, next) => {
  */
 const MAX_HISTORY_PAGE_COUNT = 100_000;
 const MAX_HISTORY_BYTES = LIMITS.server.maxUploadBytes;
-
-/** A JSON object body, or `{}` for anything else. Never throws. */
-async function bodyOf(c: Context<AppEnv>): Promise<Record<string, unknown>> {
-  const parsed = await c.req.json().catch(() => undefined);
-  return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-    ? (parsed as Record<string, unknown>)
-    : {};
-}
 
 /**
  * `undefined` = absent (omit the field), `null` = present but not storable.
@@ -154,7 +146,7 @@ accountRoutes.put('/api/account/preferences', async (c) => {
   const denied = requireCsrf(c);
   if (denied) return denied;
 
-  const body = await bodyOf(c);
+  const body = await readJsonObject(c);
   const values = body.values;
   if (values === null || typeof values !== 'object' || Array.isArray(values)) {
     return fail(c, 400, 'validation_failed', '`values` must be an object.');
@@ -199,7 +191,7 @@ accountRoutes.post('/api/account/history', async (c) => {
   const denied = requireCsrf(c);
   if (denied) return denied;
 
-  const body = await bodyOf(c);
+  const body = await readJsonObject(c);
   if (
     typeof body.toolSlug !== 'string' ||
     typeof body.toolName !== 'string' ||
@@ -415,7 +407,7 @@ async function parseRecipe(
   | { ok: true; recipe: { name: string; steps: Workflow['steps'] } }
   | { ok: false; issues: unknown }
 > {
-  const body = await bodyOf(c);
+  const body = await readJsonObject(c);
   const verdict = validateWorkflow({ version: 1, name: body.name, steps: body.steps });
   if (!verdict.ok) return { ok: false, issues: verdict.issues };
 

@@ -37,7 +37,7 @@ import {
   BODY_LIMITS,
   SESSION_COOKIE,
   fail,
-  readJsonObject,
+  readJsonObjectResult,
   readTextLimited,
   requireCsrf,
   sameOriginRequest,
@@ -168,7 +168,9 @@ billingRoutes.post('/api/billing/pro', async (c) => {
   if (denied) return denied;
   if (!account.email) return fail(c, 400, 'email_required', 'Add an email before subscribing.');
 
-  const body = await readJsonObject(c);
+  const parsed = await readJsonObjectResult(c);
+  if (!parsed.ok) return fail(c, 413, 'payload_too_large', 'That request body is too large.');
+  const body = parsed.body;
   const interval = proInterval(body.interval);
 
   const config = dodoConfig(c.env);
@@ -211,7 +213,9 @@ billingRoutes.post('/api/billing/donate', async (c) => {
     return fail(c, 429, 'rate_limited', 'Too many attempts. Try again in an hour.');
   }
 
-  const body = await readJsonObject(c);
+  const parsed = await readJsonObjectResult(c);
+  if (!parsed.ok) return fail(c, 413, 'payload_too_large', 'That request body is too large.');
+  const body = parsed.body;
   const amount = Number(body.amountCents);
   if (!Number.isInteger(amount) || amount < DONATION.minCents || amount > DONATION.maxCents) {
     return fail(
