@@ -71,6 +71,20 @@ npx wrangler secret put SIGN_TOKEN_KEY
   written to D1 only by the winning conditional update. A replay cannot overwrite
   an already-accepted signature PNG.
 
+## Browser and third-party surface
+
+- A signer link carries its token in the path. `/sign/*` responses send
+  `Referrer-Policy: no-referrer`, and the page is excluded from Google Tag
+  Manager, so the token is not sent to the analytics provider as
+  `page_location` or in a `Referer`. The service worker also refuses to cache a
+  `/sign/*` navigation, so the token does not become a local cache key.
+- Sign and billing JSON responses are `private, no-store`; a shared cache cannot
+  replay one signer's session answer to another visitor.
+- The signer page is `noindex`; a leaked URL should not become a search result.
+- The link still appears in the recipient's browser history, and in the
+  recipient's email. Treat the email and the device as part of the trust
+  boundary; forwarding either forwards the capability.
+
 ## Rate limits and abuse
 
 Stored in the existing D1 `quota_counters` table, one row per window, atomic

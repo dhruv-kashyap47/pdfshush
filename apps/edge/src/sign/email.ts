@@ -23,6 +23,13 @@ import {
 } from './store.js';
 import { decryptToken } from './tokens.js';
 
+/** A provider error can quote the recipient; keep addresses out of the log. */
+function logSafe(value: string): string {
+  return value
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')
+    .slice(0, 200);
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -116,7 +123,7 @@ export async function deliverOutbox(env: Env, outboxId: string): Promise<'sent' 
     return 'sent';
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.warn('sign email failed', { outboxId: row.id, message: message.slice(0, 200) });
+    console.warn('sign email failed', { outboxId: row.id, message: logSafe(message) });
     await markOutboxError(env.DB, row.id, message);
     return 'failed';
   }
@@ -148,7 +155,7 @@ export async function handleSignQueue(batch: MessageBatch<{ outboxId: string }>,
       // message must not stop the rest of the batch from being acknowledged.
       console.warn('sign outbox delivery threw', {
         outboxId: message.body.outboxId,
-        error: error instanceof Error ? error.message.slice(0, 200) : String(error).slice(0, 200),
+        error: logSafe(error instanceof Error ? error.message : String(error)),
       });
       failed.push(message);
     }
@@ -167,7 +174,7 @@ export async function drainOutbox(env: Env, limit = 20): Promise<number> {
       // One failed row must not stop the sweep from draining the rest.
       console.warn('sign outbox drain row failed', {
         outboxId: row.id,
-        error: error instanceof Error ? error.message.slice(0, 200) : String(error).slice(0, 200),
+        error: logSafe(error instanceof Error ? error.message : String(error)),
       });
     }
   }
