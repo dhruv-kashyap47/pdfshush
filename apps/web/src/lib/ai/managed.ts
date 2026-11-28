@@ -155,20 +155,30 @@ export async function streamManaged(
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let separator = buffer.indexOf('\n\n');
-    while (separator >= 0) {
-      const frame = buffer.slice(0, separator);
-      buffer = buffer.slice(separator + 2);
-      dispatchFrame(frame, handlers);
-      separator = buffer.indexOf('\n\n');
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let separator = buffer.indexOf('\n\n');
+      while (separator >= 0) {
+        const frame = buffer.slice(0, separator);
+        buffer = buffer.slice(separator + 2);
+        dispatchFrame(frame, handlers);
+        separator = buffer.indexOf('\n\n');
+      }
     }
+    buffer += decoder.decode();
+    if (buffer.trim()) dispatchFrame(buffer, handlers);
+  } catch (error) {
+    // An `error` frame (or a handler that throws) leaves the response body
+    // locked and the provider request open. Cancel it before rethrowing so the
+    // connection is not kept alive for a call nobody will read again.
+    await reader.cancel().catch(() => undefined);
+    throw error;
+  } finally {
+    reader.releaseLock();
   }
-  buffer += decoder.decode();
-  if (buffer.trim()) dispatchFrame(buffer, handlers);
 }
 
 /** The agent transport that proxies every turn through the managed endpoint. */
