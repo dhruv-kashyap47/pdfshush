@@ -112,11 +112,12 @@ export function PrivacyPage() {
           reloads the page so the tag is not loaded again.
         </p>
         <p>
-          The tag is on every route, including the tool pages, but it never sees the file you open.
-          Its payload is built from page metadata; no document, filename, page image or extracted
-          text is added to it, and no tool sends a job or a result through it. You can also block it
-          with an extension or your browser’s tracking protection: every tool keeps working, because
-          none of them depend on the tag.
+          The tag is on every route except a signing link. A signing URL contains a one-time token,
+          so that page never loads the tag and is never measured. On the other routes the tag never
+          sees the file you open: its payload is built from page metadata, and no document, filename,
+          page image or extracted text is added to it. No tool sends a job or a result through it. You
+          can also block it with an extension or your browser's tracking protection: every tool keeps
+          working, because none of them depend on the tag.
         </p>
         <p>
           Google processes this data under its own terms as an independent controller. There is no
