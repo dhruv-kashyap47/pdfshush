@@ -52,6 +52,24 @@ export function shouldReloadForStaleBuild(now = Date.now()): boolean {
   return true;
 }
 
+/**
+ * True when a stylesheet link did not produce usable CSS.
+ *
+ * Callers pass same-origin links only. That is what makes a throwing
+ * `cssRules` getter a failure signal: a cross-origin sheet is the only normal
+ * reason for it to throw, and those links never reach this function.
+ */
+export function stylesheetLooksFailed(link: {
+  sheet: { cssRules: ArrayLike<unknown> } | null;
+}): boolean {
+  if (!link.sheet) return true;
+  try {
+    return link.sheet.cssRules.length === 0;
+  } catch {
+    return true;
+  }
+}
+
 /** Drops the worker and the app's own caches so the next request is the new build. */
 async function clearBuildCaches(): Promise<void> {
   try {
@@ -135,17 +153,12 @@ export function installBuildRecovery(): void {
    * A missing hashed CSS file is not always a 404. A static server's SPA
    * fallback answers it with `index.html` and a 200, which leaves a stylesheet
    * object with zero rules: the page looks unstyled but no `error` event ever
-   * fires. Treat zero rules as a failed stylesheet.
+   * fires. Chrome goes one step further on a MIME-refused sheet: `sheet` exists
+   * and reading `cssRules` throws. Every caller filters to same-origin links
+   * first, so a throw means the bytes were not CSS, not a cross-origin sheet.
+   * Treat both as a failed stylesheet.
    */
-  const stylesheetFailed = (link: HTMLLinkElement): boolean => {
-    if (!link.sheet) return true;
-    try {
-      return link.sheet.cssRules.length === 0;
-    } catch {
-      // Cross-origin stylesheets hide cssRules; those are not ours to judge.
-      return false;
-    }
-  };
+  const stylesheetFailed = stylesheetLooksFailed;
 
   for (const link of sameOriginStylesheets()) {
     if (!stylesheetFailed(link)) continue;
