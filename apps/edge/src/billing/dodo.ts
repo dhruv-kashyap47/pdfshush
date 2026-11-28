@@ -111,8 +111,9 @@ export async function createCheckout(
   });
 
   if (!response.ok) {
-    const detail = (await response.text().catch(() => '')).slice(0, 300);
-    throw new Error(`Dodo checkout failed: ${response.status} ${detail}`);
+    // The response body can echo the checkout (including the customer email);
+    // the status is enough to investigate, and the route never returns it.
+    throw new Error(`Dodo checkout failed: ${response.status}`);
   }
 
   const payload = (await response.json()) as {
@@ -356,8 +357,7 @@ export async function createCustomerPortalSession(
   );
 
   if (!response.ok) {
-    const detail = (await response.text().catch(() => '')).slice(0, 200);
-    throw new Error(`Dodo portal failed: ${response.status} ${detail}`);
+    throw new Error(`Dodo portal failed: ${response.status}`);
   }
 
   const payload = (await response.json()) as { link?: unknown };
@@ -395,8 +395,7 @@ export async function cancelSubscription(
     // A subscription Dodo no longer knows about cannot charge again. Treat it as
     // already cancelled so an expired term never blocks an erasure request.
     if (response.status === 404) return;
-    const detail = (await response.text().catch(() => '')).slice(0, 200);
-    throw new Error(`Dodo cancel failed: ${response.status} ${detail}`);
+    throw new Error(`Dodo cancel failed: ${response.status}`);
   }
 }
 

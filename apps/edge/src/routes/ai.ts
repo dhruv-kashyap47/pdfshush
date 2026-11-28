@@ -331,8 +331,9 @@ aiRoutes.post('/api/ai/chat', async (c) => {
     status: 200,
     headers: {
       'content-type': 'text/event-stream; charset=utf-8',
-      // `no-transform` also keeps a proxy from buffering the whole reply.
-      'cache-control': 'no-cache, no-transform',
+      // `private` keeps a shared cache from storing one visitor's document
+      // text; `no-transform` also stops a proxy from buffering the whole reply.
+      'cache-control': 'private, no-cache, no-transform',
       'x-accel-buffering': 'no',
     },
   });
