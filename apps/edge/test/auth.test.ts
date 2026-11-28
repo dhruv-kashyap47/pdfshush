@@ -44,8 +44,8 @@ describe('auth start limits', () => {
     ).toBe(1);
   });
 
-  it('stops one address after twenty starts in an hour', async () => {
-    for (let index = 0; index < 20; index += 1) {
+  it('stops one address after sixty starts in an hour', async () => {
+    for (let index = 0; index < 60; index += 1) {
       expect((await start('203.0.113.51')).status).toBe(302);
     }
     const blocked = await start('203.0.113.51');

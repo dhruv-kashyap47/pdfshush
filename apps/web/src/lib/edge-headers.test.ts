@@ -86,6 +86,15 @@ describe('edge headers', () => {
     expect(cacheControl(assets!)).toBe('public, max-age=31536000, immutable');
   });
 
+  it('keeps the signing token out of Referer headers', () => {
+    const sign = rules.find((rule) => rule.path === '/sign/*');
+    expect(sign, 'a /sign/* rule must exist').toBeDefined();
+    expect(sign!.detached.map((name) => name.toLowerCase())).toContain('referrer-policy');
+    expect(
+      sign!.headers.find((header) => header.name.toLowerCase() === 'referrer-policy')?.value,
+    ).toBe('no-referrer');
+  });
+
   it('denies device permissions no tool needs', () => {
     const catchAll = rules.find((rule) => rule.path === '/*');
     const policy = catchAll?.headers

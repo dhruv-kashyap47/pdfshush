@@ -46,9 +46,9 @@ authRoutes.get('/api/auth/google/start', async (c) => {
   if (!config) return disabled(c);
 
   // Each start mints a row that lives for ten minutes. Without a ceiling a
-  // script can fill D1 with transactions it never finishes, so one address gets
-  // twenty login starts an hour.
-  if (!(await underHourlyLimit(c, 'auth:start', 20))) {
+  // script can fill D1 with transactions it never finishes. Sixty an hour still
+  // covers a shared office or a carrier-grade NAT while bounding the writes.
+  if (!(await underHourlyLimit(c, 'auth:start', 60))) {
     return fail(c, 429, 'rate_limited', 'Too many sign-in attempts. Try again in an hour.');
   }
 
