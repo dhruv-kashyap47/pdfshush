@@ -29,7 +29,6 @@ const SKIP_PATH = [
   /(^|[\\/])archive([\\/]|$)/,
   /(^|[\\/])tests?([\\/]|$)/,
   /\.(test|spec)\.[^.]+$/,
-  /(^|[\\/])docs([\\/]|$)/,
   /\.example$/,
   /(^|[\\/])pnpm-lock\.yaml$/,
   /(^|[\\/])THIRD_PARTY_LICENSES(\.deps)?\.md$/,
@@ -134,7 +133,7 @@ function selfTest() {
   if (!match || !PLACEHOLDER.test(match[1] ?? '')) {
     throw new Error('[secrets] self-test failed: a placeholder was not filtered');
   }
-  if (!isSkipped('apps/edge/test/fixture.ts') || !isSkipped('docs/example.md')) {
+  if (!isSkipped('apps/edge/test/fixture.ts') || !isSkipped('archive/example.md')) {
     throw new Error('[secrets] self-test failed: fixture paths are not allowlisted');
   }
 
