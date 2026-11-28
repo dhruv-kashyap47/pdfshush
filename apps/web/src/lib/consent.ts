@@ -102,6 +102,16 @@ export function gtmScriptUrl(): string {
   return `https://www.googletagmanager.com/gtm.js?id=${ANALYTICS_CONTAINER_ID}`;
 }
 
+/**
+ * A signing URL is a bearer credential in the path. Google Tag Manager sends
+ * `page_location` on load and on history changes, so loading it there would
+ * hand the signing token to a third party. The signer page needs the server
+ * anyway, so it is simply not measured.
+ */
+export function analyticsPathAllowed(pathname: string | null | undefined): boolean {
+  return !(pathname ?? '').startsWith('/sign/');
+}
+
 let loaded = false;
 
 /** True once this page has injected the container. A revoke needs a reload. */
@@ -114,6 +124,10 @@ export function analyticsLoaded(): boolean {
  * in development, and a second script tag would double every page view.
  */
 export function loadAnalytics(doc: Document | null | undefined = globalThis.document): boolean {
+  const pathname =
+    doc?.defaultView?.location?.pathname ??
+    (typeof location === 'undefined' ? '' : location.pathname);
+  if (!analyticsPathAllowed(pathname)) return false;
   if (loaded) return true;
   if (!doc) return false;
   if (doc.querySelector('script[data-analytics="gtm"]')) {

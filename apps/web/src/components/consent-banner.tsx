@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import {
   analyticsLoaded,
+  analyticsPathAllowed,
   browserStorage,
   browserTimeZone,
   decideMeasurement,
@@ -31,6 +32,8 @@ export function ConsentBanner() {
     // Automation (Playwright, Selenium) is not an audience and must not load a
     // third-party script inside a benchmark's measurement window.
     if (isAutomatedBrowser()) return undefined;
+    // Never ask, and never measure, while a signing token is in the URL.
+    if (!analyticsPathAllowed(window.location.pathname)) return undefined;
 
     const storage = browserStorage();
     const stored = readChoice(storage);

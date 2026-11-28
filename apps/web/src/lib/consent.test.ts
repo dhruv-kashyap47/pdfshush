@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ANALYTICS_CONTAINER_ID,
   CONSENT_STORAGE_KEY,
+  analyticsPathAllowed,
   decideMeasurement,
   gtmScriptUrl,
   isAutomatedBrowser,
@@ -117,6 +118,14 @@ describe('container url', () => {
   it('names the one container the CSP allows', () => {
     expect(ANALYTICS_CONTAINER_ID).toBe('GTM-W5QPVR3Z');
     expect(gtmScriptUrl()).toBe('https://www.googletagmanager.com/gtm.js?id=GTM-W5QPVR3Z');
+  });
+
+  it('never measures a URL that carries a signing token', () => {
+    expect(analyticsPathAllowed('/sign/abc123')).toBe(false);
+    expect(analyticsPathAllowed('/sign/')).toBe(false);
+    expect(analyticsPathAllowed('/tools/merge-pdf')).toBe(true);
+    expect(analyticsPathAllowed('/')).toBe(true);
+    expect(analyticsPathAllowed(null)).toBe(true);
   });
 });
 
