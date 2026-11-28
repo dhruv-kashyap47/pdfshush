@@ -144,19 +144,23 @@ function navigationCacheKey(request) {
 async function networkFirstNavigation(request) {
   const cache = await caches.open(CACHE);
   const url = new URL(request.url);
+  // A signing URL carries a bearer token in its path. It must not become a
+  // cache key on the device, where a later user of a shared browser could read
+  // it; signing needs the server anyway, so offline is not a feature.
+  const cacheable = !url.pathname.startsWith('/sign/');
   try {
     // `no-store` matters on a deploy: a route HTML cached by the browser can
     // point at hashed assets the new build deleted. Always ask the network;
     // the cache remains the offline fallback.
     const response = await fetch(request, { cache: 'no-store' });
-    if (response && response.ok) {
+    if (cacheable && response && response.ok) {
       await cache.put(navigationCacheKey(request), response.clone());
     }
     return response;
   } catch {
     const cached =
-      (await cache.match(request)) ??
-      (await cache.match(`${url.origin}${url.pathname}`)) ??
+      (cacheable ? await cache.match(request) : undefined) ??
+      (cacheable ? await cache.match(`${url.origin}${url.pathname}`) : undefined) ??
       (await cache.match('/index.html')) ??
       (await cache.match('/'));
     if (cached) return cached;

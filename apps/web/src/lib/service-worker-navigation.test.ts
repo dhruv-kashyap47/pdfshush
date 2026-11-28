@@ -123,6 +123,15 @@ describe('service worker navigation caching', () => {
     expect(await shell.text()).toContain('pdfshush home');
   });
 
+  it('never stores a signing URL, because the path is a bearer token', async () => {
+    const cache = makeCache({
+      [`${ORIGIN}/index.html`]: { body: '<title>Shell</title>', status: 200 },
+    });
+    const handler = await loadWorker(cache, async () => okHtml('Sign'));
+    await navigationEvent(handler, '/sign/token_abcdefghijklmnop');
+    expect([...cache.entries.keys()]).toEqual([`${ORIGIN}/index.html`]);
+  });
+
   it('answers a fully cold offline navigation with 503, not a hang', async () => {
     const cache = makeCache();
     const handler = await loadWorker(cache);
