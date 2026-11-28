@@ -34,6 +34,8 @@ const SKIP_PATH = [
   /(^|[\\/])pnpm-lock\.yaml$/,
   /(^|[\\/])THIRD_PARTY_LICENSES(\.deps)?\.md$/,
   /(^|[\\/])(screenshots|shots|assets|logo)([\\/]|$)/,
+  // The scanner carries synthetic samples for its own self-test.
+  /(^|[\\/])scan-secrets\.mjs$/,
 ];
 
 const BINARY = /\.(png|jpe?g|gif|webp|avif|ico|pdf|zip|gz|woff2?|ttf|otf|wasm|mp4|webm|mov|map)$/i;
