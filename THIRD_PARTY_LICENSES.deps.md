@@ -8,7 +8,7 @@ Worker. They were read from each installed package by
 the file after any dependency change. Dev-only tooling is excluded from this
 file and from the deployed bundle.
 
-Packages: 124. Licence families: (MIT AND Zlib), (MIT OR GPL-3.0-or-later), 0BSD, Apache-2.0, BSD-2-Clause, ISC, MIT, OFL-1.1.
+Packages: 123. Licence families: (MIT AND Zlib), (MIT OR GPL-3.0-or-later), 0BSD, Apache-2.0, BSD-2-Clause, ISC, MIT, OFL-1.1.
 
 ## (MIT AND Zlib)
 
@@ -2510,7 +2510,7 @@ SOFTWARE.
 
 ### 1 package (LICENSE)
 
-- `image-size@1.2.1`
+- `image-size@2.2.0`
 
 ```text
 The MIT License (MIT)
@@ -2798,21 +2798,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.**
-```
-
-### 1 package (LICENSE)
-
-- `queue@6.0.2`
-
-```text
-The MIT License (MIT)
-Copyright (c) 2014 Jesse Tane <jesse.tane@gmail.com>
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
 ### 3 packages (LICENSE)
