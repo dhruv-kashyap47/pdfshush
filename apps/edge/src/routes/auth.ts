@@ -14,6 +14,7 @@ import type { AppEnv } from '../app-env.js';
 import { D1AuthStore } from '../db/auth-store.js';
 import { GoogleOidc, GoogleOidcError, googleConfig } from '../auth/oidc.js';
 import { randomToken } from '../lib/crypto.js';
+import { underHourlyLimit } from '../lib/rate-limit.js';
 import {
   CSRF_COOKIE,
   SESSION_COOKIE,
@@ -43,6 +44,13 @@ const disabled = (c: Context<AppEnv>) =>
 authRoutes.get('/api/auth/google/start', async (c) => {
   const config = googleConfig(c.env);
   if (!config) return disabled(c);
+
+  // Each start mints a row that lives for ten minutes. Without a ceiling a
+  // script can fill D1 with transactions it never finishes, so one address gets
+  // twenty login starts an hour.
+  if (!(await underHourlyLimit(c, 'auth:start', 20))) {
+    return fail(c, 429, 'rate_limited', 'Too many sign-in attempts. Try again in an hour.');
+  }
 
   const state = randomToken(32);
   const codeVerifier = randomToken(32);

@@ -116,4 +116,14 @@ describe('managed AI request limits', () => {
     expect(response.status).toBe(400);
     expect((await bodyOf(response)).code).toBe('validation');
   });
+
+  it('refuses a cross-origin call before reading the body', async () => {
+    const response = await post(
+      { system: '', messages: [{ role: 'user', text: 'hello' }], tools: [] },
+      { headers: { origin: 'https://evil.test' } },
+    );
+
+    expect(response.status).toBe(403);
+    expect((await bodyOf(response)).code).toBe('origin');
+  });
 });

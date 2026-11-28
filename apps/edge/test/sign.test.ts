@@ -313,12 +313,72 @@ describe('sign workflow', () => {
     expect(((await session.json()) as { code: string }).code).toBe('link_expired');
   });
 
+  it('expires the sealed download with the link too', async () => {
+    const created = (await (await createDocument()).json()) as {
+      id: string;
+      signers: { link: string }[];
+    };
+    db.sqlite.prepare('UPDATE sign_documents SET expires_at = 0 WHERE id = ?').run(created.id);
+    const sealed = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/session/${tokenFrom(created.signers[0]!.link)}/sealed`),
+      env as never,
+      executionContext as never,
+    );
+    expect(sealed.status).toBe(410);
+    expect(((await sealed.json()) as { code: string }).code).toBe('link_expired');
+  });
+
   it('enforces the per-IP create cap', async () => {
     env = testEnv(db, { DOCUMENTS: r2, SIGN_DAILY_DOCS_PER_IP: '1' }) as Env;
     expect((await createDocument({}, { ip: '203.0.113.30' })).status).toBe(201);
     const second = await createDocument({}, { ip: '203.0.113.30' });
     expect(second.status).toBe(429);
     expect(((await second.json()) as { code: string }).code).toBe('sign_daily_quota');
+  });
+
+  it('refuses an upload over the configured size before parsing the form', async () => {
+    const small = testEnv(db, {
+      DOCUMENTS: r2,
+      SIGN_TOKEN_KEY: 'a'.repeat(64),
+      SIGN_MAX_DOC_BYTES: String(1024 * 1024),
+    }) as Env;
+    const form = fileForm();
+    form.set(
+      'file',
+      new File([new Uint8Array(3 * 1024 * 1024).fill(0x41)], 'large.pdf', {
+        type: 'application/pdf',
+      }),
+    );
+    const response = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/documents`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, 'x-sign-owner': OWNER },
+        body: form,
+      }),
+      small as never,
+      executionContext as never,
+    );
+    expect(response.status).toBe(413);
+    expect(((await response.json()) as { code: string }).code).toBe('file_too_large');
+  });
+
+  it('skips a corrupt outbox payload instead of failing the whole queue', async () => {
+    const created = (await (await createDocument()).json()) as { id: string };
+    db.sqlite
+      .prepare(
+        `INSERT INTO sign_outbox (id, document_id, signer_id, kind, payload, created_at)
+         VALUES (?, ?, NULL, 'invite', ?, ?)`,
+      )
+      .run('outbox_corrupt', created.id, '{not json', Date.now());
+
+    // No EMAIL binding is configured, so the row is skipped (not sent); the
+    // point is that a malformed payload does not reject.
+    await expect(deliverOutbox(env, 'outbox_corrupt')).resolves.toBe('skipped');
+    const row = db.get<{ last_error: string | null }>(
+      'SELECT last_error FROM sign_outbox WHERE id = ?',
+      'outbox_corrupt',
+    );
+    expect(row?.last_error).toBe('email_not_configured');
   });
 
   it('deletes retained files from R2 and D1', async () => {

@@ -18,7 +18,7 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../app-env.js';
 import type { Env } from '../env.js';
-import { fail, readTextLimited, sameOriginRequest } from '../lib/http.js';
+import { BODY_LIMITS, fail, readTextLimited, sameOriginRequest } from '../lib/http.js';
 import { underWindowLimit } from '../lib/rate-limit.js';
 import {
   HTML_TO_PDF_MAX_BYTES,
@@ -34,7 +34,10 @@ const DEFAULT_IP_DAILY_CAP = 10;
 const RATE_WINDOW_MS = 10_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PROVIDER_TIMEOUT_MS = 60_000;
-const MAX_BODY_BYTES = HTML_TO_PDF_MAX_BYTES + 16_384;
+// The HTML cap applies to the decoded string. JSON escaping can double a
+// quote-heavy document, so a body of `MAX + 16 KB` falsely rejected legitimate
+// 512 KB HTML made mostly of attributes.
+const MAX_BODY_BYTES = BODY_LIMITS.htmlToPdf;
 
 /** Browser Run rejects any request type not explicitly allowed; block them all. */
 const BLOCKED_RESOURCE_TYPES = [

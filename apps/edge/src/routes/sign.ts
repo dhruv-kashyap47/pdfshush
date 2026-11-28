@@ -18,7 +18,13 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type { AppEnv } from '../app-env.js';
 import type { Env } from '../env.js';
-import { fail, sameOriginRequest, webOrigin } from '../lib/http.js';
+import {
+  fail,
+  readBytesLimited,
+  readFormDataLimited,
+  sameOriginRequest,
+  webOrigin,
+} from '../lib/http.js';
 import { clientAddress, underWindowLimit } from '../lib/rate-limit.js';
 import { dispatchOutbox } from '../sign/email.js';
 import { verifyEventChain } from '../sign/chain.js';
@@ -63,6 +69,10 @@ const MAX_PAGES = 80;
 const MAX_SIGNATURE_BYTES = 2 * 1024 * 1024;
 const MAX_SEALED_BYTES = 30 * 1024 * 1024;
 const SIGNER_SESSION_PER_MINUTE = 120;
+/** Multipart headers, field names and the JSON signers/fields scrub. */
+const FORM_OVERHEAD_BYTES = 1024 * 1024;
+/** A link is a capability, but a flood of reads is still a cost we refuse. */
+const SIGNER_DECLINE_PER_DAY = 20;
 
 interface UploadSigner {
   name: string;
@@ -247,12 +257,22 @@ signRoutes.post('/api/sign/documents', async (c) => {
     return response;
   }
 
-  let form: FormData;
-  try {
-    form = await c.req.formData();
-  } catch {
+  const uploadCap = limits.maxBytes + FORM_OVERHEAD_BYTES;
+  const declared = Number(c.req.header('content-length') ?? '');
+  if (Number.isFinite(declared) && declared > uploadCap) {
+    return fail(c, 413, 'file_too_large', `The upload must be under ${Math.round(uploadCap / 1024 / 1024)} MB.`);
+  }
+  // `c.req.formData()` buffers the whole body before `file.size` is checked, so
+  // a chunked upload could allocate past the document limit. The helper counts
+  // streamed bytes and rejects an oversized body before the parser sees it.
+  const parsed = await readFormDataLimited(c.req.raw, uploadCap);
+  if (!parsed.ok) {
+    if (parsed.reason === 'too_large') {
+      return fail(c, 413, 'file_too_large', `The upload must be under ${Math.round(uploadCap / 1024 / 1024)} MB.`);
+    }
     return fail(c, 400, 'invalid_body', 'Upload a PDF with the document metadata.');
   }
+  const form = parsed.form;
 
   const file = form.get('file');
   if (!(file instanceof File)) return fail(c, 400, 'file_required', 'Choose a PDF to send.');
@@ -675,9 +695,11 @@ signRoutes.put('/api/sign/documents/:id/sealed', async (c) => {
   if (doc.status !== 'signed') {
     return fail(c, 409, 'not_ready', 'Every signer must finish before the sealed PDF can be stored.');
   }
-  const bytes = new Uint8Array(await c.req.arrayBuffer());
+  // Read with a ceiling rather than `arrayBuffer()`: a chunked upload must not
+  // be able to allocate past the 30 MB sealed-file limit before it is refused.
+  const bytes = await readBytesLimited(c.req.raw, MAX_SEALED_BYTES);
+  if (!bytes) return fail(c, 413, 'file_too_large', 'The sealed PDF is too large.');
   if (bytes.byteLength < 5 || !isPdf(bytes)) return fail(c, 400, 'not_pdf', 'The sealed upload is not a PDF.');
-  if (bytes.byteLength > MAX_SEALED_BYTES) return fail(c, 413, 'file_too_large', 'The sealed PDF is too large.');
   // A per-hash key means two concurrent seal attempts cannot overwrite each
   // other's bytes before the conditional D1 write decides which one wins.
   const key = `sign/${doc.id}/sealed-${sealedHash}.pdf`;
@@ -756,7 +778,19 @@ signRoutes.get('/api/sign/session/:token', async (c) => {
 
 signRoutes.get('/api/sign/session/:token/document', async (c) => {
   if (!c.env.DOCUMENTS) return fail(c, 503, 'sign_storage_unavailable', 'Storage is not configured.');
-  const result = await documentForSigner(c, c.req.param('token'));
+  const token = c.req.param('token');
+  if (
+    !(await underWindowLimit(
+      c,
+      'sign:session',
+      SIGNER_SESSION_PER_MINUTE,
+      60_000,
+      await tokenHash(token),
+    ))
+  ) {
+    return fail(c, 429, 'rate_limited', 'Too many requests for this link. Wait a minute.');
+  }
+  const result = await documentForSigner(c, token);
   if (!result) return fail(c, 404, 'not_found', 'This signing link is not valid.');
   if (result.expired) return fail(c, 410, 'link_expired', 'This signing link has expired.');
   if (result.signer.doc_status === 'void' || result.signer.doc_status === 'declined') {
@@ -843,7 +877,19 @@ signRoutes.post('/api/sign/session/:token/sign', async (c) => {
 
 signRoutes.post('/api/sign/session/:token/decline', async (c) => {
   if (!sameOriginRequest(c)) return fail(c, 403, 'origin', 'Same-origin requests only.');
-  const result = await documentForSigner(c, c.req.param('token'));
+  const token = c.req.param('token');
+  if (
+    !(await underWindowLimit(
+      c,
+      'sign:decline',
+      SIGNER_DECLINE_PER_DAY,
+      DAY_MS,
+      await tokenHash(token),
+    ))
+  ) {
+    return fail(c, 429, 'rate_limited', 'Too many attempts for this link. Try again tomorrow.');
+  }
+  const result = await documentForSigner(c, token);
   if (!result) return fail(c, 404, 'not_found', 'This signing link is not valid.');
   if (result.expired) return fail(c, 410, 'link_expired', 'This signing link has expired.');
   const signer = result.signer;
@@ -871,8 +917,22 @@ signRoutes.post('/api/sign/session/:token/decline', async (c) => {
 
 signRoutes.get('/api/sign/session/:token/sealed', async (c) => {
   if (!c.env.DOCUMENTS) return fail(c, 503, 'sign_storage_unavailable', 'Storage is not configured.');
-  const result = await documentForSigner(c, c.req.param('token'));
+  const token = c.req.param('token');
+  if (
+    !(await underWindowLimit(
+      c,
+      'sign:session',
+      SIGNER_SESSION_PER_MINUTE,
+      60_000,
+      await tokenHash(token),
+    ))
+  ) {
+    return fail(c, 429, 'rate_limited', 'Too many requests for this link. Wait a minute.');
+  }
+  const result = await documentForSigner(c, token);
   if (!result) return fail(c, 404, 'not_found', 'This signing link is not valid.');
+  // Every signer-facing read checks the link clock, including the sealed copy.
+  if (result.expired) return fail(c, 410, 'link_expired', 'This signing link has expired.');
   const signer = result.signer;
   if (signer.doc_status === 'void' || signer.doc_status === 'declined') {
     return fail(c, 410, 'link_closed', 'This signing request is closed.');

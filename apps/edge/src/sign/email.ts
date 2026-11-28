@@ -78,7 +78,10 @@ function emailReady(env: Env): boolean {
 export async function deliverOutbox(env: Env, outboxId: string): Promise<'sent' | 'skipped' | 'failed'> {
   const row = await getOutbox(env.DB, outboxId);
   if (!row || row.sent_at !== null) return 'sent';
-  const payload = JSON.parse(row.payload) as EmailPayload;
+  // A corrupt or truncated payload must degrade to "this row cannot be sent",
+  // not reject the whole queue batch (which would retry every message and
+  // never drain the healthy ones).
+  const payload = outboxPayload(row);
   if (!emailReady(env)) {
     await markOutboxError(env.DB, row.id, 'email_not_configured');
     return 'skipped';
@@ -128,9 +131,19 @@ export async function dispatchOutbox(env: Env, outboxId: string): Promise<void> 
 export async function handleSignQueue(batch: MessageBatch<{ outboxId: string }>, env: Env): Promise<void> {
   const failed: typeof batch.messages = [];
   for (const message of batch.messages) {
-    const outcome = await deliverOutbox(env, message.body.outboxId);
-    if (outcome === 'failed') failed.push(message);
-    else message.ack();
+    try {
+      const outcome = await deliverOutbox(env, message.body.outboxId);
+      if (outcome === 'failed') failed.push(message);
+      else message.ack();
+    } catch (error) {
+      // A database or binding failure is retryable; a thrown exception from one
+      // message must not stop the rest of the batch from being acknowledged.
+      console.warn('sign outbox delivery threw', {
+        outboxId: message.body.outboxId,
+        error: error instanceof Error ? error.message.slice(0, 200) : String(error).slice(0, 200),
+      });
+      failed.push(message);
+    }
   }
   for (const message of failed) message.retry({ delaySeconds: 60 });
 }
@@ -140,7 +153,15 @@ export async function drainOutbox(env: Env, limit = 20): Promise<number> {
   const rows = await pendingOutbox(env.DB, limit);
   let sent = 0;
   for (const row of rows) {
-    if ((await deliverOutbox(env, row.id)) === 'sent') sent += 1;
+    try {
+      if ((await deliverOutbox(env, row.id)) === 'sent') sent += 1;
+    } catch (error) {
+      // One failed row must not stop the sweep from draining the rest.
+      console.warn('sign outbox drain row failed', {
+        outboxId: row.id,
+        error: error instanceof Error ? error.message.slice(0, 200) : String(error).slice(0, 200),
+      });
+    }
   }
   return sent;
 }
@@ -227,7 +248,13 @@ export async function cronSign(env: Env, now = Date.now()): Promise<{
 
 export function outboxPayload(row: SignOutboxRow): EmailPayload {
   try {
-    return JSON.parse(row.payload) as EmailPayload;
+    const parsed: unknown = JSON.parse(row.payload);
+    // `JSON.parse` can return null, an array or a scalar; those are not a
+    // payload and must read as "missing recipient" rather than throw on
+    // `payload.to`.
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as EmailPayload)
+      : {};
   } catch {
     return {};
   }

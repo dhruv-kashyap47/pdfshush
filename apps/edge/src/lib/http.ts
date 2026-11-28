@@ -101,6 +101,45 @@ export async function readJsonObject<E extends Env>(
 }
 
 /**
+ * Per-route request-body ceilings.
+ *
+ * Cloudflare caps a request at 100 MB, which is far more than any JSON route
+ * needs and more than a 128 MB Worker can parse safely alongside its own state.
+ * The guard in `app.ts` refuses a declared `content-length` over these before a
+ * handler reads the body; stream-level caps still cover a chunked request that
+ * omits the header.
+ */
+export const BODY_LIMITS = {
+  /** JSON and form routes: preferences, workflows, void reasons, etc. */
+  default: 1 * 1024 * 1024,
+  /** The chat payload is capped at 2 MB while it is read. */
+  ai: 2 * 1024 * 1024,
+  /** A Standard Webhooks envelope is tiny. */
+  webhook: 256 * 1024,
+  /** 512 KB of HTML plus JSON escaping overhead. */
+  htmlToPdf: 2 * 1024 * 1024,
+} as const;
+
+/**
+ * The generic ceiling for a body sent to `pathname`.
+ *
+ * The AI, HTML, webhook and sign routes read their bodies through their own
+ * bounded readers, which also cover a chunked request without a
+ * `content-length`. Returning `undefined` here lets those routes keep their
+ * specific error code (`body_too_large`, `html_too_large`, `file_too_large`)
+ * instead of the generic one.
+ */
+export function bodyLimitFor(pathname: string): number | undefined {
+  const path = pathname.replace(/\/+$/, '').toLowerCase();
+  if (path === '/api/sign/documents') return undefined;
+  if (path.startsWith('/api/sign/documents/') && path.endsWith('/sealed')) return undefined;
+  if (path === '/api/ai/chat') return undefined;
+  if (path === '/api/billing/webhook') return undefined;
+  if (path === '/api/html-to-pdf') return undefined;
+  return BODY_LIMITS.default;
+}
+
+/**
  * Read a request body as UTF-8 with a hard byte ceiling.
  *
  * `content-length` is checked first, but a chunked request has none, so the
@@ -144,4 +183,102 @@ export async function readTextLimited(
     offset += chunk.byteLength;
   }
   return new TextDecoder().decode(bytes);
+}
+
+/**
+ * Read a request body as raw bytes with a hard ceiling. Same contract as
+ * `readTextLimited`, without a UTF-8 decode: binary uploads must not be
+ * transcoded before they are hashed or stored.
+ */
+export async function readBytesLimited(
+  request: Request,
+  maxBytes: number,
+): Promise<Uint8Array | undefined> {
+  const declared = Number(request.headers.get('content-length') ?? '');
+  if (Number.isFinite(declared) && declared > maxBytes) return undefined;
+  if (!request.body) return new Uint8Array(0);
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return undefined;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
+/**
+ * Parse a multipart/form-data body with a hard byte ceiling.
+ *
+ * `request.formData()` buffers the whole body before a handler can inspect
+ * `file.size`, so a chunked upload could allocate far more than the document
+ * limit. The stream is wrapped in a counting transform that errors before the
+ * parser sees an oversized chunk; the route answers 413.
+ *
+ * A refusal says whether the body exceeded the ceiling or was malformed, so a
+ * route can answer 413 or 400 without guessing.
+ */
+export type LimitedFormData =
+  | { ok: true; form: FormData }
+  | { ok: false; reason: 'too_large' | 'invalid' };
+
+export async function readFormDataLimited(
+  request: Request,
+  maxBytes: number,
+): Promise<LimitedFormData> {
+  const declared = Number(request.headers.get('content-length') ?? '');
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    return { ok: false, reason: 'too_large' };
+  }
+  if (!request.body) return { ok: false, reason: 'invalid' };
+
+  let total = 0;
+  let tooLarge = false;
+  const limited = request.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        total += chunk.byteLength;
+        if (total > maxBytes) {
+          tooLarge = true;
+          controller.error(new Error('request body too large'));
+          return;
+        }
+        controller.enqueue(chunk);
+      },
+    }),
+  );
+
+  try {
+    // `duplex` is required when a body is a stream in Node and ignored by
+    // workerd; the cast keeps both type environments honest.
+    const wrapped = new Request(request.url, {
+      method: request.method,
+      headers: request.headers,
+      body: limited,
+      duplex: 'half',
+    } as RequestInit & { duplex: 'half' });
+    return { ok: true, form: await wrapped.formData() };
+  } catch {
+    return { ok: false, reason: tooLarge ? 'too_large' : 'invalid' };
+  }
 }

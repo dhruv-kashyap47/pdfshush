@@ -9,7 +9,7 @@
 
 import { Hono } from 'hono';
 import type { AppEnv } from './app-env.js';
-import { fail } from './lib/http.js';
+import { bodyLimitFor, fail } from './lib/http.js';
 import { accountRoutes } from './routes/account.js';
 import { aiRoutes } from './routes/ai.js';
 import { authRoutes } from './routes/auth.js';
@@ -20,6 +20,30 @@ import { signRoutes } from './routes/sign.js';
 import { sponsorRoutes } from './routes/sponsors.js';
 
 export const app = new Hono<AppEnv>();
+
+/**
+ * Declaration-level body ceiling.
+ *
+ * A Worker has a 128 MB memory budget and every JSON handler parses its whole
+ * body, so a declared `content-length` over the route's limit is refused before
+ * any handler allocates it. This is deliberately not the only lock: the AI,
+ * webhook, HTML and sign routes also count streamed bytes, which covers a
+ * chunked request that omits the header.
+ */
+app.use('*', async (c, next) => {
+  const method = c.req.method;
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return next();
+
+  const limit = bodyLimitFor(new URL(c.req.url).pathname);
+  if (limit === undefined) return next();
+
+  const declared = Number(c.req.header('content-length') ?? '');
+  if (Number.isFinite(declared) && declared > limit) {
+    return fail(c, 413, 'payload_too_large', 'That request body is larger than this endpoint accepts.');
+  }
+
+  return next();
+});
 
 // Registered before the gate table in `metaRoutes`, which owns the catch-all
 // `/api/jobs/*`, `/api/v1/*` and friends. `/api/ai/chat` is a real route now.

@@ -24,7 +24,14 @@ import { aiGlobalCaps, spendAiMessage, type Plan } from '../ai/budget.js';
 import { dodoConfig } from '../billing/dodo.js';
 import { D1AuthStore, type Account } from '../db/auth-store.js';
 import { sha256Hex } from '../lib/crypto.js';
-import { SESSION_COOKIE, fail, requireCsrf } from '../lib/http.js';
+import {
+  BODY_LIMITS,
+  SESSION_COOKIE,
+  fail,
+  requireCsrf,
+  sameOriginRequest,
+} from '../lib/http.js';
+import { clientAddress } from '../lib/rate-limit.js';
 
 export const aiRoutes = new Hono<AppEnv>();
 
@@ -45,7 +52,7 @@ const MAX_TOTAL_CHARS = 300_000;
  * Checked from the header *and* while streaming, because the header is optional
  * and must not be trusted on its own.
  */
-const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const MAX_BODY_BYTES = BODY_LIMITS.ai;
 
 interface ChatBody {
   system: string;
@@ -198,12 +205,7 @@ async function subjectFor(
 
   if (account) return { subject: `acct:${account.id}`, plan: account.plan, accountId: account.id };
 
-  const address =
-    c.req.header('cf-connecting-ip') ??
-    c.req.header('x-real-ip') ??
-    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ??
-    'unknown';
-  return { subject: `visit:${await sha256Hex(address)}`, plan: 'free' };
+  return { subject: `visit:${await sha256Hex(clientAddress(c))}`, plan: 'free' };
 }
 
 /**
@@ -220,6 +222,13 @@ aiRoutes.post('/api/ai/chat', async (c) => {
   const config = managedAiConfig(c.env);
   if (!config) {
     return fail(c, 503, 'ai_disabled', 'Managed AI is not enabled on this deployment.');
+  }
+
+  // Every browser call is same-origin. Without this check a cross-site page
+  // could spend a visitor's anonymous allowance with a blind POST, even though
+  // it cannot read the reply.
+  if (!sameOriginRequest(c)) {
+    return fail(c, 403, 'origin', 'Same-origin requests only.');
   }
 
   // A call carrying the session cookie is spending that account's allowance, so

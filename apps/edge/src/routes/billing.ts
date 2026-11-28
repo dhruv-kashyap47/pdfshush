@@ -34,6 +34,7 @@ import { applyBillingEvent } from '../billing/webhook.js';
 import { D1AuthStore } from '../db/auth-store.js';
 import { D1BillingStore } from '../db/billing-store.js';
 import {
+  BODY_LIMITS,
   SESSION_COOKIE,
   fail,
   readJsonObject,
@@ -58,7 +59,7 @@ export const DONATION = { minCents: 100, maxCents: 50_000 } as const;
  * and exists so an unauthenticated caller cannot stream a huge body into the
  * Worker before the signature check rejects it.
  */
-export const WEBHOOK_MAX_BYTES = 256 * 1024;
+export const WEBHOOK_MAX_BYTES = BODY_LIMITS.webhook;
 
 /** Ten checkouts an hour is generous for a person and stingy for a script. */
 const CHECKOUT_PER_HOUR = 10;
