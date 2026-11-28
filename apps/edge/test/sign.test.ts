@@ -381,6 +381,37 @@ describe('sign workflow', () => {
     expect(row?.last_error).toBe('email_not_configured');
   });
 
+  it('strips header breaks from a sender-supplied title', async () => {
+    const created = (await (await createDocument()).json()) as { id: string };
+    const send = vi.fn(async (_message: Parameters<SendEmail['send']>[0]) => ({
+      messageId: 'msg_fixture',
+    }));
+    env.EMAIL = { send } as unknown as SendEmail;
+    env.SIGN_FROM_EMAIL = 'sign@example.test';
+    db.sqlite
+      .prepare(
+        `INSERT INTO sign_outbox (id, document_id, signer_id, kind, payload, created_at)
+         VALUES (?, ?, NULL, 'invite', ?, ?)`,
+      )
+      .run(
+        'outbox_header',
+        created.id,
+        JSON.stringify({
+          to: 'ada@example.test',
+          name: 'Ada',
+          title: 'Invoice\r\nBcc: victim@example.test',
+          link: `${ORIGIN}/sign/token_fixture`,
+          kind: 'invite',
+        }),
+        Date.now(),
+      );
+
+    await expect(deliverOutbox(env, 'outbox_header')).resolves.toBe('sent');
+    const message = send.mock.calls[0]?.[0] as { subject: string };
+    expect(message.subject).not.toMatch(/[\r\n]/);
+    expect(message.subject).toContain('Bcc: victim@example.test');
+  });
+
   it('deletes retained files from R2 and D1', async () => {
     const created = (await (await createDocument()).json()) as { id: string };
     expect(r2.objects.size).toBe(1);

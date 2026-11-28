@@ -40,6 +40,11 @@ interface EmailPayload {
   kind?: string;
 }
 
+/** A display string that cannot smuggle a header break into a subject. */
+function headerSafe(value: string): string {
+  return value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+
 function emailCopy(payload: EmailPayload): { subject: string; text: string; html: string } {
   const title = payload.title?.trim() || 'a document';
   const name = payload.name?.trim() || 'there';
@@ -48,7 +53,10 @@ function emailCopy(payload: EmailPayload): { subject: string; text: string; html
     ? new Date(payload.expiresAt).toUTCString()
     : 'the date shown on the signing page';
   const reminder = payload.kind === 'reminder';
-  const subject = reminder ? `Reminder: sign “${title}”` : `Signature requested: “${title}”`;
+  const subjectTitle = headerSafe(title) || 'a document';
+  const subject = reminder
+    ? `Reminder: sign “${subjectTitle}”`
+    : `Signature requested: “${subjectTitle}”`;
   const text = [
     `Hello ${name},`,
     '',
@@ -182,7 +190,10 @@ export async function enqueueReminders(
   for (const signer of signers) {
     if (!signer.email) continue;
     const token = await decryptToken(signer.token_enc, env.SIGN_TOKEN_KEY);
-    const link = token ? `${env.WEB_ORIGIN?.replace(/\/+$/, '') ?? ''}/sign/${token}` : undefined;
+    const origin = env.WEB_ORIGIN?.trim().replace(/\/+$/, '');
+    // An email needs an absolute URL. Without a configured origin the reminder
+    // omits the link rather than sending a relative path the recipient cannot use.
+    const link = token && origin ? `${origin}/sign/${token}` : undefined;
     const id = crypto.randomUUID();
     await insertOutbox(env.DB, {
       id,
