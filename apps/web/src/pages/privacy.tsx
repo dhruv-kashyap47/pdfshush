@@ -91,9 +91,11 @@ export function PrivacyPage() {
         <p>
           The site is served as static files by Cloudflare. Like any web host, Cloudflare processes
           ordinary request metadata needed to deliver the page, such as your IP address, user agent
-          and the URL requested. That metadata does not include the contents of a PDF you open
-          locally. Beyond the measurement tag described below, this site adds no third-party
-          analytics, no tracking pixels and no advertising scripts.
+          and the URL requested. A signing link's token is part of that URL, so it reaches the host
+          as request metadata even though the page is excluded from the measurement tag; the signing
+          security note explains the boundary. Hosting metadata does not include the contents of a
+          PDF you open locally. Beyond the measurement tag described below, this site adds no
+          third-party analytics, no tracking pixels and no advertising scripts.
         </p>
       </InfoSection>
 
