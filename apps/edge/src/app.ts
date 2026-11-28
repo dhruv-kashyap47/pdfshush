@@ -8,6 +8,7 @@
  */
 
 import { Hono } from 'hono';
+import type { MiddlewareHandler } from 'hono';
 import type { AppEnv } from './app-env.js';
 import { bodyLimitFor, fail } from './lib/http.js';
 import { accountRoutes } from './routes/account.js';
@@ -44,6 +45,21 @@ app.use('*', async (c, next) => {
 
   return next();
 });
+
+/**
+ * Sign and billing responses are scoped to a bearer token or a session. Without
+ * an explicit directive a shared cache may apply heuristic freshness to a 200
+ * JSON body, which would let one visitor's signing session answer another's.
+ * Account and auth routes set this themselves.
+ */
+const noStore: MiddlewareHandler<AppEnv> = async (c, next) => {
+  await next();
+  c.header('cache-control', 'private, no-store');
+};
+app.use('/api/sign', noStore);
+app.use('/api/sign/*', noStore);
+app.use('/api/billing', noStore);
+app.use('/api/billing/*', noStore);
 
 // Registered before the gate table in `metaRoutes`, which owns the catch-all
 // `/api/jobs/*`, `/api/v1/*` and friends. `/api/ai/chat` is a real route now.

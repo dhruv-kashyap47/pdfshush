@@ -298,6 +298,20 @@ describe('sign workflow', () => {
     expect(session.status).toBe(410);
   });
 
+  it('marks a signer session response as private and uncacheable', async () => {
+    const created = (await (await createDocument()).json()) as {
+      id: string;
+      signers: { link: string }[];
+    };
+    const session = await app.fetch(
+      new Request(`${ORIGIN}/api/sign/session/${tokenFrom(created.signers[0]!.link)}`),
+      env as never,
+      executionContext as never,
+    );
+    expect(session.status).toBe(200);
+    expect(session.headers.get('cache-control')).toBe('private, no-store');
+  });
+
   it('expires a link by its own clock', async () => {
     const created = (await (await createDocument()).json()) as {
       id: string;
