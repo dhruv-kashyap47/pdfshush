@@ -19,6 +19,7 @@ import type { Context } from 'hono';
 import { getCookie } from 'hono/cookie';
 import type { AppEnv } from '../app-env.js';
 import { redactSecrets, streamForProvider } from '@pdfshush/ai-provider';
+import { LIMITS } from '@pdfshush/pdf-core/limits';
 import { managedAiConfig, type ManagedAiFeature } from '../ai/config.js';
 import { aiGlobalCaps, spendAiMessage, type Plan } from '../ai/budget.js';
 import { dodoConfig } from '../billing/dodo.js';
@@ -46,7 +47,7 @@ const MAX_TOOLS = 32;
  * 120k is the Workers Free budget: JSON parsing and validation must stay under
  * the 10 ms CPU limit, and the agent compacts before this line.
  */
-const MAX_TOTAL_CHARS = 120_000;
+const MAX_TOTAL_CHARS = LIMITS.ai.managedMaxRequestChars;
 /**
  * Hard request-body ceiling. The free Worker has 128 MiB of memory and no
  * reason to parse a larger JSON document: the real prompt cap is 120k
@@ -181,7 +182,7 @@ function parseBody(value: unknown): { ok: true; body: ChatBody } | { ok: false; 
   }
 
   if (total > MAX_TOTAL_CHARS) {
-    return { ok: false, message: 'That document is too large for the AI panel. Try fewer pages.' };
+    return { ok: false, message: 'That request is too large for the AI panel. Try fewer pages or a shorter conversation.' };
   }
 
   const tools: Record<string, unknown>[] = [];
@@ -199,7 +200,7 @@ function parseBody(value: unknown): { ok: true; body: ChatBody } | { ok: false; 
   }
 
   if (total > MAX_TOTAL_CHARS) {
-    return { ok: false, message: 'That document is too large for the AI panel. Try fewer pages.' };
+    return { ok: false, message: 'That request is too large for the AI panel. Try fewer pages or a shorter conversation.' };
   }
 
   return {
@@ -269,13 +270,16 @@ aiRoutes.post('/api/ai/chat', async (c) => {
   const parsed = parseBody(payload);
   if (!parsed.ok) return fail(c, 400, 'validation', parsed.message);
 
-  // Chat/summarize run on Beam Free; edit/redact need tool calling, so they use
-  // the DeepSeek chain. Older clients omit `feature`; the tools themselves are
-  // the safe fallback signal because the edit and redact surfaces always send
-  // at least one tool.
+  // Any turn carrying tools needs a tool-capable model. The chat and summarize
+  // skills read the document through tools, so in practice they use the tools
+  // chain too; `feature` still distinguishes a genuinely tool-less ask and is
+  // forwarded in the meta event.
   const feature: ManagedAiFeature =
     parsed.body.feature ?? (parsed.body.tools.length > 0 ? 'edit' : 'chat');
-  const targets = feature === 'edit' || feature === 'redact' ? config.tools : config.chat;
+  const targets =
+    feature === 'edit' || feature === 'redact' || parsed.body.tools.length > 0
+      ? config.tools
+      : config.chat;
 
   // OpenCode Go requires a stable conversation id. The browser owns it; a
   // missing or malformed header still gets a valid one for this request.

@@ -64,4 +64,15 @@ describe('managed AI target chains', () => {
     expect(config.chat).toHaveLength(1);
     expect(config.tools).toHaveLength(1);
   });
+
+  it('treats an explicit empty free model as disabled', () => {
+    const config = managedAiConfig({
+      ...openCode,
+      AI_MANAGED_FREE_CHAT_MODEL: '',
+      AI_MANAGED_FREE_TOOLS_MODEL: '  Off  ',
+    } as Env)!;
+
+    expect(config.chat).toHaveLength(1);
+    expect(config.tools).toHaveLength(1);
+  });
 });

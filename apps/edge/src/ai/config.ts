@@ -6,10 +6,11 @@
  * and the OpenCode free route is the third. Both OpenCode legs may answer 403
  * for non-OpenCode clients; the chain moves on.
  *
- * Chat/summarize use Beam Free. Edit and redact depend on tool calling, so their
- * OpenCode attempts use DeepSeek V4.1 Flash instead. Every target is still
- * OpenAI Chat Completions, which is why the managed-only `custom` provider is
- * enough for the OpenCode legs.
+ * Tool-less turns use Beam Free. The document surfaces (chat, summarize, edit,
+ * redact) all use the tool-capable chain, because reading a PDF requires tools.
+ * Their OpenCode attempts therefore use DeepSeek V4.1 Flash. Every target is
+ * still OpenAI Chat Completions, which is why the managed-only `custom` provider
+ * is enough for the OpenCode legs.
  *
  * Model ids are the API ids (`beam-free`), not OpenCode's client prefix
  * (`opencode-go/beam-free`).
@@ -51,11 +52,15 @@ const DEFAULT_FREE_CHAT_MODEL = 'beam-free';
 const DEFAULT_FREE_TOOLS_MODEL = 'deepseek-v4.1-flash-free';
 const DEFAULT_FALLBACK_MODEL = 'openrouter/free';
 
-/** `off` (or an empty value) removes an optional attempt; anything else wins. */
+/**
+ * `undefined` means "not configured, use the default"; an explicit empty value
+ * or `off` (case-insensitive) removes the optional attempt.
+ */
 function optionalModel(value: string | undefined, fallback: string): string | undefined {
-  const trimmed = value?.trim();
-  if (trimmed === 'off') return undefined;
-  return trimmed || fallback;
+  if (value === undefined) return fallback;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'off') return undefined;
+  return trimmed;
 }
 
 function outputCap(value: string | undefined): number {

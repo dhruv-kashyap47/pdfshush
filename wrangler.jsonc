@@ -120,8 +120,8 @@
     "GOOGLE_REDIRECT_URI": "https://pdfshush.com/api/auth/callback",
     "SESSION_COOKIE_SECURE": "true",
 
-    // Managed AI stays OFF until an OpenRouter key (secret) exists. OpenCode is
-    // the optional second/third attempt behind it.
+    // Managed AI stays OFF until an AI key resolves. OpenRouter is primary;
+    // OpenCode is the optional second/third attempt behind it.
     //
     //   npx wrangler secret put AI_MANAGED_OPENROUTER_API_KEY   # sk-or-v1-...
     //   npx wrangler secret put AI_MANAGED_API_KEY              # oc_sk-... (OpenCode)

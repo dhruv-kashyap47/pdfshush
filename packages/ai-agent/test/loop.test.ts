@@ -2547,4 +2547,65 @@ describe('AgentLoop usage', () => {
     expect(executed).toHaveBeenCalledTimes(1)
     expect(onDone).toHaveBeenCalled()
   })
+
+  it('pauses between a tool result and the next model turn', async () => {
+    const transport = scriptedTransport([
+      (cb) => {
+        cb.onToolCall({ id: '1', name: 'do_thing', input: {} })
+        cb.onDone()
+      },
+      (cb) => {
+        cb.onDelta('finished')
+        cb.onDone()
+      },
+    ])
+    let loop: AgentLoop
+    loop = new AgentLoop({
+      transport,
+      skill: makeSkill(),
+      events: {
+        onToolExecuted: () => loop.pause(),
+      },
+    })
+
+    loop.run('q')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(transport.requests).toHaveLength(1)
+
+    loop.resume()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(transport.requests).toHaveLength(2)
+  })
+
+  it('does not start another turn when stopped during a between-turns pause', async () => {
+    const transport = scriptedTransport([
+      (cb) => {
+        cb.onToolCall({ id: '1', name: 'do_thing', input: {} })
+        cb.onDone()
+      },
+      (cb) => {
+        cb.onDelta('should not run')
+        cb.onDone()
+      },
+    ])
+    let loop: AgentLoop
+    const onDone = vi.fn()
+    loop = new AgentLoop({
+      transport,
+      skill: makeSkill(),
+      events: {
+        onDone,
+        onToolExecuted: () => loop.pause(),
+      },
+    })
+
+    loop.run('q')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(transport.requests).toHaveLength(1)
+
+    loop.cancel()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(transport.requests).toHaveLength(1)
+    expect(onDone).toHaveBeenCalledWith({ text: '', cancelled: true, turnLimit: false })
+  })
 })

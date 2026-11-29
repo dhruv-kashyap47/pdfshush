@@ -864,6 +864,27 @@ export class AgentLoop<TSnapshot = unknown> {
     this.handle?.cancel()
   }
 
+  /**
+   * Finalize a run cancelled after a tool turn already entered history. The
+   * assistant placeholder keeps the tool_use/tool_result pair valid for the
+   * next user message, which is the same rule the cancel() retry path follows.
+   */
+  private finishCancelled(): void {
+    this.dropTurnLimitNote()
+    if (this.history.at(-1) !== this.runUserMsg || this.turnText) {
+      this.history.push({ role: 'assistant', text: this.turnText || COMPLETED_VIA_TOOLS_TEXT })
+      this.runUserMsg = null
+    } else {
+      this.rollbackFailedRun()
+    }
+    this.running = false
+    this.options.events?.onDone?.({
+      text: this.turnText,
+      cancelled: true,
+      turnLimit: this.finalizing,
+    })
+  }
+
   /** drop the conversation (e.g. when a different document is opened) */
   reset(): void {
     this.generation++
@@ -1102,6 +1123,12 @@ export class AgentLoop<TSnapshot = unknown> {
         // corrective turn's cumulative onText overwrites the bubble in place.
         await this.waitWhilePaused()
         if (turnGeneration !== this.generation) return
+        // The user can stop while this pause is waiting; do not spend another
+        // provider call just because the wait resolved.
+        if (this.cancelled) {
+          this.finishCancelled()
+          return
+        }
         this.startTurn()
         return
       }
@@ -1260,9 +1287,7 @@ export class AgentLoop<TSnapshot = unknown> {
 
     // Cancelled while tools were executing: finish immediately, no further model request
     if (this.cancelled) {
-      this.running = false
-      this.runUserMsg = null
-      events?.onDone?.({ text: this.turnText, cancelled: true, turnLimit: false })
+      this.finishCancelled()
       return
     }
 
@@ -1324,6 +1349,11 @@ export class AgentLoop<TSnapshot = unknown> {
     events?.onTurnEnd?.()
     await this.waitWhilePaused()
     if (turnGeneration !== this.generation) return
+    // Stop pressed while paused: finalize instead of starting another turn.
+    if (this.cancelled) {
+      this.finishCancelled()
+      return
+    }
     this.startTurn()
   }
 }

@@ -90,7 +90,8 @@
     "GOOGLE_REDIRECT_URI": "https://pdfshush-staging.YOUR-SUBDOMAIN.workers.dev/api/auth/callback",
     "SESSION_COOKIE_SECURE": "true",
 
-    // Managed AI stays off: no OpenCode key in the staging secrets.
+    // Managed AI stays off while no AI key exists in staging. Add
+    // AI_MANAGED_OPENROUTER_API_KEY (primary) or AI_MANAGED_API_KEY (optional).
     "AI_MANAGED_CHAT_MODEL": "beam-free",
     "AI_MANAGED_TOOLS_MODEL": "deepseek-v4.1-flash",
     "AI_MANAGED_FREE_CHAT_MODEL": "beam-free",

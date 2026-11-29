@@ -103,7 +103,7 @@ const chatModel = /"AI_MANAGED_CHAT_MODEL"\s*:\s*"([^"]*)"/.exec(wrangler)?.[1];
 const toolsModel = /"AI_MANAGED_TOOLS_MODEL"\s*:\s*"([^"]*)"/.exec(wrangler)?.[1];
 if (!chatModel || !toolsModel) {
   note(
-    'AI_MANAGED_CHAT_MODEL or AI_MANAGED_TOOLS_MODEL is missing; managed AI stays off (BYOK still works).',
+    'AI_MANAGED_CHAT_MODEL or AI_MANAGED_TOOLS_MODEL is missing; defaults apply when an AI key is present.',
   );
 }
 

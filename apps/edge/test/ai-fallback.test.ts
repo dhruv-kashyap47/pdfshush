@@ -50,6 +50,21 @@ function openAiStream(text: string): Response {
   );
 }
 
+/** A stream that emits text and then ends before a finish_reason. */
+function partialOpenAiStream(text: string): Response {
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(
+        new TextEncoder().encode(
+          `data: {"choices":[{"index":0,"delta":{"content":${JSON.stringify(text)}}}]}\n\n`,
+        ),
+      );
+      controller.close();
+    },
+  });
+  return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+}
+
 describe('managed AI provider order', () => {
   it('uses OpenRouter first and never calls OpenCode when it answers', async () => {
     const calls: string[] = [];
@@ -106,5 +121,82 @@ describe('managed AI provider order', () => {
     expect(text).toContain('"label":"openrouter"');
     expect(text).toContain('"label":"opencode-go"');
     expect(text).toContain('"text":"fallback ok"');
+  });
+
+  it('routes a tool-bearing chat turn through the tool-capable chain', async () => {
+    const models: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const url = String(input);
+        const body = JSON.parse(String(init?.body)) as { model: string };
+        models.push(body.model);
+        if (url.includes('openrouter.ai')) return new Response('nope', { status: 500 });
+        return openAiStream('tool ok');
+      }),
+    );
+
+    const response = await post({
+      system: '',
+      messages: [{ role: 'user', text: 'read it' }],
+      tools: [
+        {
+          name: 'read_pages',
+          description: 'Read pages',
+          inputSchema: { type: 'object', properties: {} },
+        },
+      ],
+      feature: 'chat',
+    });
+    await response.text();
+
+    expect(models).toEqual(['openrouter/free', 'deepseek-v4.1-flash']);
+  });
+
+  it('routes redaction without tools through the tool-capable chain', async () => {
+    const models: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const url = String(input);
+        const body = JSON.parse(String(init?.body)) as { model: string };
+        models.push(body.model);
+        if (url.includes('openrouter.ai')) return new Response('nope', { status: 500 });
+        return openAiStream('redact ok');
+      }),
+    );
+
+    const response = await post({
+      system: '',
+      messages: [{ role: 'user', text: 'find sensitive data' }],
+      tools: [],
+      feature: 'redact',
+    });
+    await response.text();
+
+    expect(models).toEqual(['openrouter/free', 'deepseek-v4.1-flash']);
+  });
+
+  it('does not fall back after a provider already streamed output', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, _init?: RequestInit): Promise<Response> => {
+        calls.push(String(input));
+        return partialOpenAiStream('partial');
+      }),
+    );
+
+    const response = await post({
+      system: '',
+      messages: [{ role: 'user', text: 'hello' }],
+      tools: [],
+      feature: 'chat',
+    });
+    const text = await response.text();
+
+    expect(calls).toHaveLength(1);
+    expect(text).toContain('"text":"partial"');
+    expect(text).toContain('event: error');
   });
 });

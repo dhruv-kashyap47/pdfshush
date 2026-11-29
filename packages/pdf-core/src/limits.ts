@@ -174,6 +174,8 @@ export const LIMITS = {
     managedMaxOutputTokens: 4096,
     /** Characters of document text one browser AI run may hold. */
     clientMaxContextChars: 400_000,
+    /** Characters one managed request may carry (Workers Free CPU budget). */
+    managedMaxRequestChars: 120_000,
     /** Model round-trips one browser agent run may take. Kept low for Workers Free. */
     clientMaxTurns: 12,
   },
