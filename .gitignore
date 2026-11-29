@@ -95,29 +95,25 @@ docs/*recovery-codes*
 # Local operator backups (D1 exports, wrangler logs)
 .backups/
 
-# Internal working notes, not public documentation.
+# Public tree policy: code, legal notices, and the product's own content.
 #
-# Scope is deliberately narrow: README.md links to PLAN.md, PARITY-REPORT.md,
-# DEPLOY-*.md, CROSS-BROWSER.md and the benchmark records, so those stay tracked
-# and public. What follows is planning, staging and session material that no
-# reader needs and no link depends on.
+# Decision records, runbooks, planning notes, measurement records and internal
+# READMEs are kept out of the repository. They live on the operator's disk and
+# stay available there; only the code, the licences and the shipped site
+# content are published.
 #
-# Note: a tracked file is unaffected by this rule. These entries stop *new*
-# working notes from being added; they do not hide a file that is already in
-# the tree. To remove one from the public repository, keeping the local copy:
+# A tracked file is unaffected by this rule. These entries keep local copies
+# from being re-added; to publish one again, use `git add -f <path>`.
 #
-#   git rm --cached <path>
-#
-# Docs that reference each other by relative path (PLAN.md does) will show a
-# broken link once their target is untracked, so do that as a deliberate sweep.
+# Deliberately still public: LICENSE, NOTICE, THIRD_PARTY_LICENSES*.md and
+# licenses/ (AGPL and third-party terms), README.md, SECURITY.md, and
+# apps/web/src/content/** (the articles the site serves).
+/PLAN.md
 /reaTask.md
-/docs/UPGRADE-PLAN.md
-/docs/WHATS-NEXT.md
-/docs/SPRINT-PLAN-REMAINING.md
-/docs/STAGING-*.md
-/docs/PR-SEVEN-TOOLS.md
-/docs/dodo-products.md
-/docs/pdf-audit/
-# Future session notes, whatever they are called.
-/docs/*-NOTES.md
-/docs/*-SCRATCH.md
+/docs/
+/tests/benchmarks/*.md
+/tests/ocr/README.md
+/apps/edge/README.md
+/archive/README.md
+/archive/docs/
+/archive/apps/mcp/README.md

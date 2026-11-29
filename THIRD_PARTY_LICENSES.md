@@ -85,7 +85,8 @@ embedded in the produced PDF.
 | Asset | Origin | Status |
 | --- | --- | --- |
 | `apps/web/public/brand/stem-3.png`, `apps/web/public/icons/*`, `favicon.ico` | pdfshush brand artwork supplied by the project owner | Project asset |
-| `docs/assets/*`, `apps/web/public/og/*` | Screenshots and Open Graph cards generated from this app | Project asset |
+| `apps/web/public/og/*` | Screenshots and Open Graph cards generated from this app | Project asset |
+| `docs/assets/*` | The operator's local capture set; not part of the repository | Project asset |
 | `apps/web/public/hero/greek-night.webp`, `greek-night-sm.webp` | **No provenance record in the repository.** The design record only describes the grade, not the source photograph or generator. | **UNVERIFIED — owner must confirm the licence or replace the file.** Do not rely on the AGPL grant for these two images. |
 
 The ignored local `assets/` directory holds the retired design's photograph
