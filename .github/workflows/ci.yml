@@ -235,11 +235,15 @@ jobs:
       # `--with-deps` shells out to apt. A transient DNS failure on the Ubuntu
       # mirror used to fail the whole job before a single test ran, so let apt
       # retry its own downloads and retry the whole step a few times.
+      #
+      # Only the engines this job launches: the measurement uses chromium and
+      # webkit (the iPhone run), and a11y uses chromium. Firefox is installed in
+      # the e2e job, which is the only place that drives it.
       - name: Install browsers
         run: |
           echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
           for attempt in 1 2 3; do
-            if pnpm exec playwright install --with-deps chromium firefox webkit; then
+            if pnpm exec playwright install --with-deps chromium webkit; then
               exit 0
             fi
             echo "::warning::Playwright install failed (attempt ${attempt}/3); retrying in 20s"
