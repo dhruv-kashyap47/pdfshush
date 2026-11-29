@@ -2,8 +2,26 @@ name: CI
 
 # The Cloudflare-only gates: typecheck, the unit suites, a production build and
 # the bundle boundary. The server tier (Express, BullMQ, Redis, Mongo) lives in
-# `archive/` and is not installed, built or tested here. Browser E2E suites run
-# separately against the built preview, as documented in README.md.
+# `archive/` and is not installed, built or tested here.
+#
+# Shape, and why it is split this way:
+#
+#   changes   cheap path classifier; every other job keys off its outputs
+#   static    typecheck, config/licence/provenance guards, build, bundle scan
+#   unit      unit suites, seeded fuzz, editor ceilings
+#   security  secret scan + dependency audit (always runs, see below)
+#   perf      Q3/Q7 measurement and a11y (needs a runner to itself)
+#   e2e       the remaining browser suites
+#
+# `static` and `unit` were one serial job: the 20 s typecheck and the 44 s test
+# run shared a 16 s build, so a 102 s job was really ~48 s of work. `perf` was a
+# single 304 s job running ten suites one after another. Splitting both halves
+# the wall time on a change that touches code, and path filtering means a docs
+# edit no longer starts a browser runner at all.
+#
+# There is no Turborepo here (pnpm workspaces only) and adding one would be a new
+# dependency for no benefit at three packages, so "affected" work is expressed as
+# the two scopes below rather than a task graph.
 on:
   push:
     branches: [main]
@@ -17,8 +35,75 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  gate:
-    name: typecheck + unit + bundle
+  # Classifies the diff into two scopes. Deliberately a plain `git diff` rather
+  # than a third-party filter action: it is auditable, needs no extra dependency,
+  # and its fallback is "assume everything changed", which can only over-run.
+  changes:
+    name: changed paths
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+      e2e: ${{ steps.scope.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          # The classifier diffs against the PR base commit, which a shallow
+          # clone does not contain.
+          fetch-depth: 0
+      - id: scope
+        run: |
+          set -euo pipefail
+
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+
+          # A first push has no parent, and a force push can discard the old sha.
+          # When the base cannot be resolved, run every gate instead of guessing.
+          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "e2e=true" >> "$GITHUB_OUTPUT"
+            echo "Base commit unavailable; running every gate."
+            exit 0
+          fi
+
+          changed="$(git diff --name-only "$base" HEAD)"
+          code=false
+          e2e=false
+
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            # Anything that can change shipped behaviour, a script, a test, a
+            # dependency, the toolchain pin or this workflow itself.
+            case "$file" in
+              apps/*|packages/*|scripts/*|tests/*|.github/*) code=true ;;
+              package.json|pnpm-lock.yaml|pnpm-workspace.yaml) code=true ;;
+              tsconfig.base.json|.node-version) code=true ;;
+              wrangler.jsonc|wrangler.staging.jsonc|opencode.jsonc) code=true ;;
+            esac
+            # A narrower set: what a production build plus a browser could notice.
+            # Docs, licences and archived material cannot affect any of it.
+            case "$file" in
+              apps/web/*|packages/*|tests/e2e/*|tests/support/*) e2e=true ;;
+              scripts/wait-for-url.mjs|.github/workflows/*) e2e=true ;;
+              package.json|pnpm-lock.yaml|pnpm-workspace.yaml) e2e=true ;;
+              .node-version|wrangler.jsonc|wrangler.staging.jsonc) e2e=true ;;
+            esac
+          done <<< "$changed"
+
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
+          printf 'code=%s e2e=%s\n' "$code" "$e2e"
+
+  # Static analysis plus the build artefacts the release depends on. No browser,
+  # no test runner, so it finishes in well under a minute.
+  static:
+    name: typecheck + build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -29,7 +114,8 @@ jobs:
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
 
       # One version source: `.node-version` (24). setup-node@v5 is the current
-      # major; v4 is deprecated on the Node 24 runtime.
+      # major; v4 is deprecated on the Node 24 runtime. `cache: pnpm` restores
+      # the content-addressed store, so the install below is a hardlink pass.
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version-file: .node-version
@@ -57,6 +143,27 @@ jobs:
       # each scanner so a green tree is not mistaken for a blind guard.
       - run: pnpm test:guardrails
 
+      # `pnpm build` is the web build; `test:bundle` scans the chunks it emits.
+      - run: pnpm build
+      - run: pnpm test:bundle
+
+  # The test suites. Split from `static` because neither needs the other's work,
+  # and a failure here should name the tests rather than the build.
+  unit:
+    name: unit + fuzz + editor ceilings
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
       - run: pnpm test
 
       # H-04: the seeded fuzz is part of `pnpm test`, but a named step makes a
@@ -68,15 +175,14 @@ jobs:
         env:
           EDITOR_BENCH_CI: '1'
 
-      # `pnpm build` is the web build; `test:bundle` scans the chunks it emits.
-      - run: pnpm build
-
-      - run: pnpm test:bundle
-
   # Two supply-chain gates that must fail before an artifact can ship: a secret
   # in the tree is a rotation incident, and a known-vulnerable direct or
   # transitive package is a release blocker. The audit is limited to `high` so a
   # low-severity advisory in a build-only tool does not block unrelated work.
+  #
+  # This job deliberately has no `needs:` and no path filter: a credential
+  # committed in a Markdown file is still a leaked credential, and the whole job
+  # costs ~22 s.
   security:
     name: secret + dependency scan
     runs-on: ubuntu-24.04
@@ -94,12 +200,19 @@ jobs:
       - run: pnpm test:secrets
       - run: pnpm audit --audit-level=high
 
-  # Q3/Q7 is a browser measurement, not a unit test. It needs no Worker,
-  # only the production build and Chromium. CI uses the public spec ceilings
+  # Q3/Q7 is a browser measurement, not a unit test. It needs no Worker, only the
+  # production build and Chromium. CI uses the public spec ceilings
   # (`M5_PERF_CI=1`); the tighter ratified numbers are measured locally on the
   # machine that produced them, because a shared runner is not that machine.
+  #
+  # This job keeps its own runner on purpose. The measurement must not share CPU
+  # with another suite, so it is not merged into `e2e` even though both need the
+  # same setup. a11y rides along because it is a short check that also wants an
+  # isolated page.
   perf:
-    name: Q3/Q7 ceilings (spec)
+    name: Q3/Q7 ceilings + a11y
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -141,6 +254,46 @@ jobs:
           node scripts/wait-for-url.mjs http://localhost:4173
       - run: pnpm test:perf
       - run: pnpm test:e2e:a11y
+
+  # Everything else that drives a real browser. These are cheap per suite but
+  # were serialised behind the 85 s perf measurement; on their own runner they
+  # overlap with it.
+  e2e:
+    name: browser e2e
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: playwright-${{ runner.os }}-
+      - name: Install browsers
+        run: |
+          echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
+          for attempt in 1 2 3; do
+            if pnpm exec playwright install --with-deps chromium firefox webkit; then
+              exit 0
+            fi
+            echo "::warning::Playwright install failed (attempt ${attempt}/3); retrying in 20s"
+            sleep 20
+          done
+          echo "::error::Playwright install failed after 3 attempts"
+          exit 1
+      - run: pnpm build
+      - name: Start preview
+        run: |
+          pnpm --filter @pdfshush/web preview --port 4173 &
+          node scripts/wait-for-url.mjs http://localhost:4173
       - run: pnpm test:e2e:account-avatar
       - run: pnpm test:e2e:keyboard
       - name: Cross-browser editor loop

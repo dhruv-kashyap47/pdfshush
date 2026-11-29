@@ -94,3 +94,30 @@ docs/*recovery-codes*
 
 # Local operator backups (D1 exports, wrangler logs)
 .backups/
+
+# Internal working notes, not public documentation.
+#
+# Scope is deliberately narrow: README.md links to PLAN.md, PARITY-REPORT.md,
+# DEPLOY-*.md, CROSS-BROWSER.md and the benchmark records, so those stay tracked
+# and public. What follows is planning, staging and session material that no
+# reader needs and no link depends on.
+#
+# Note: a tracked file is unaffected by this rule. These entries stop *new*
+# working notes from being added; they do not hide a file that is already in
+# the tree. To remove one from the public repository, keeping the local copy:
+#
+#   git rm --cached <path>
+#
+# Docs that reference each other by relative path (PLAN.md does) will show a
+# broken link once their target is untracked, so do that as a deliberate sweep.
+/reaTask.md
+/docs/UPGRADE-PLAN.md
+/docs/WHATS-NEXT.md
+/docs/SPRINT-PLAN-REMAINING.md
+/docs/STAGING-*.md
+/docs/PR-SEVEN-TOOLS.md
+/docs/dodo-products.md
+/docs/pdf-audit/
+# Future session notes, whatever they are called.
+/docs/*-NOTES.md
+/docs/*-SCRATCH.md
