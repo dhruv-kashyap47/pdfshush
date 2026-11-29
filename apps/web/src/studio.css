@@ -936,6 +936,15 @@
   opacity: 0.55;
 }
 
+.studio-live.is-paused {
+  color: var(--foreground);
+}
+
+.studio-live.is-paused .studio-live-dot {
+  background: color-mix(in oklab, var(--primary) 55%, var(--muted-foreground));
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 18%, transparent);
+}
+
 @keyframes studio-pulse {
   0%,
   100% {

@@ -113,11 +113,11 @@ if (anonCap && proCap) {
   const total = Number(anonCap) + Number(proCap);
   if (total >= 1_000) {
     note(
-      `Deployment AI caps sum to ${total}/day; at 1,000+ the OpenRouter fallback needs $10+ of credit.`,
+      `Deployment AI caps sum to ${total}/day; at 1,000+ the OpenRouter primary needs $10+ of credit.`,
     );
   } else if (total >= 50) {
     note(
-      `Deployment AI caps sum to ${total}/day. OpenRouter's sub-$10 free quota is 50/day; keep the fallback total below it.`,
+      `Deployment AI caps sum to ${total}/day. OpenRouter's sub-$10 free quota is 50/day; keep the total below it.`,
     );
   }
 }

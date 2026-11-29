@@ -1,18 +1,15 @@
 /**
  * Managed AI configuration.
  *
- * The deployment-owned assistant runs on OpenCode, not OpenRouter:
+ * OpenRouter is the primary and the deployment's reliability path. OpenCode Go
+ * is the second attempt because the Go subscription is useful when it works,
+ * and the OpenCode free route is the third. Both OpenCode legs may answer 403
+ * for non-OpenCode clients; the chain moves on.
  *
- *   1. OpenCode Go (`/inference/go`) with the workspace's Go subscription.
- *   2. The OpenCode free route (`/inference`), which may answer 403 for
- *      non-OpenCode clients; it is kept as the second attempt because the
- *      deployment explicitly wants it tried.
- *   3. OpenRouter's free-model router, when a fallback key is configured.
- *
- * Chat/summarize use Beam Free. Edit and redact depend on tool calling, so they
- * use DeepSeek V4.1 Flash instead, with the free DeepSeek variant as the second
- * attempt. Every target is still OpenAI Chat Completions, which is why the
- * managed-only `custom` provider is enough; no new provider adapter is needed.
+ * Chat/summarize use Beam Free. Edit and redact depend on tool calling, so their
+ * OpenCode attempts use DeepSeek V4.1 Flash instead. Every target is still
+ * OpenAI Chat Completions, which is why the managed-only `custom` provider is
+ * enough for the OpenCode legs.
  *
  * Model ids are the API ids (`beam-free`), not OpenCode's client prefix
  * (`opencode-go/beam-free`).
@@ -79,42 +76,48 @@ function target(
 }
 
 /**
- * Present only when an OpenCode key resolves. OpenRouter alone is not enough:
- * the primary is the Go subscription, and the fallback is optional.
+ * Present when either an OpenRouter key or an OpenCode key resolves.
+ * OpenRouter is tried first; OpenCode is optional behind it.
  */
 export function managedAiConfig(env: Env): ManagedAiConfig | undefined {
+  const openRouterKey =
+    env.AI_MANAGED_OPENROUTER_API_KEY?.trim() || env.AI_MANAGED_FALLBACK_API_KEY?.trim();
   const opencodeKey = env.AI_MANAGED_API_KEY?.trim();
-  if (!opencodeKey) return undefined;
+  if (!openRouterKey && !opencodeKey) return undefined;
 
   const goBaseUrl = env.AI_MANAGED_GO_BASE_URL?.trim() || DEFAULT_GO_BASE_URL;
   const freeBaseUrl = env.AI_MANAGED_FREE_BASE_URL?.trim() || DEFAULT_FREE_BASE_URL;
-  const fallbackBaseUrl =
+  const openRouterBaseUrl =
     env.AI_MANAGED_FALLBACK_BASE_URL?.trim() || DEFAULT_FALLBACK_BASE_URL;
 
-  const chatModel = env.AI_MANAGED_CHAT_MODEL?.trim() || DEFAULT_CHAT_MODEL;
-  const toolsModel = env.AI_MANAGED_TOOLS_MODEL?.trim() || DEFAULT_TOOLS_MODEL;
-  const freeChatModel = optionalModel(env.AI_MANAGED_FREE_CHAT_MODEL, DEFAULT_FREE_CHAT_MODEL);
-  const freeToolsModel = optionalModel(env.AI_MANAGED_FREE_TOOLS_MODEL, DEFAULT_FREE_TOOLS_MODEL);
+  const chat: ManagedAiTarget[] = [];
+  const tools: ManagedAiTarget[] = [];
 
-  const chat: ManagedAiTarget[] = [
-    target('opencode-go', opencodeKey, chatModel, goBaseUrl, 'custom'),
-  ];
-  const tools: ManagedAiTarget[] = [
-    target('opencode-go', opencodeKey, toolsModel, goBaseUrl, 'custom'),
-  ];
-
-  if (freeChatModel) {
-    chat.push(target('opencode-free', opencodeKey, freeChatModel, freeBaseUrl, 'custom'));
-  }
-  if (freeToolsModel) {
-    tools.push(target('opencode-free', opencodeKey, freeToolsModel, freeBaseUrl, 'custom'));
+  if (openRouterKey) {
+    const openRouterModel = env.AI_MANAGED_FALLBACK_MODEL?.trim() || DEFAULT_FALLBACK_MODEL;
+    chat.push(
+      target('openrouter', openRouterKey, openRouterModel, openRouterBaseUrl, 'openrouter'),
+    );
+    tools.push(
+      target('openrouter', openRouterKey, openRouterModel, openRouterBaseUrl, 'openrouter'),
+    );
   }
 
-  const fallbackKey = env.AI_MANAGED_FALLBACK_API_KEY?.trim();
-  if (fallbackKey) {
-    const fallbackModel = env.AI_MANAGED_FALLBACK_MODEL?.trim() || DEFAULT_FALLBACK_MODEL;
-    chat.push(target('openrouter', fallbackKey, fallbackModel, fallbackBaseUrl, 'openrouter'));
-    tools.push(target('openrouter', fallbackKey, fallbackModel, fallbackBaseUrl, 'openrouter'));
+  if (opencodeKey) {
+    const chatModel = env.AI_MANAGED_CHAT_MODEL?.trim() || DEFAULT_CHAT_MODEL;
+    const toolsModel = env.AI_MANAGED_TOOLS_MODEL?.trim() || DEFAULT_TOOLS_MODEL;
+    const freeChatModel = optionalModel(env.AI_MANAGED_FREE_CHAT_MODEL, DEFAULT_FREE_CHAT_MODEL);
+    const freeToolsModel = optionalModel(env.AI_MANAGED_FREE_TOOLS_MODEL, DEFAULT_FREE_TOOLS_MODEL);
+
+    chat.push(target('opencode-go', opencodeKey, chatModel, goBaseUrl, 'custom'));
+    tools.push(target('opencode-go', opencodeKey, toolsModel, goBaseUrl, 'custom'));
+
+    if (freeChatModel) {
+      chat.push(target('opencode-free', opencodeKey, freeChatModel, freeBaseUrl, 'custom'));
+    }
+    if (freeToolsModel) {
+      tools.push(target('opencode-free', opencodeKey, freeToolsModel, freeBaseUrl, 'custom'));
+    }
   }
 
   return { chat, tools, maxOutputTokens: outputCap(env.AI_MANAGED_MAX_OUTPUT_TOKENS) };

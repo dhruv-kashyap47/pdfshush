@@ -40,6 +40,7 @@ export function createPdfSkill(doc: AiDocument, options: PdfSkillOptions = {}): 
       `The document has ${pageCount} page(s).`,
       ...(textGap ? [textGap, 'If the answer may be on an unread page, say that plainly instead of guessing.'] : []),
       'Rules:',
+      '- Before your first tool call, write one short sentence naming the pages or searches you will use.',
       '- Read the relevant pages before answering; never invent content.',
       '- Cite what you used as [page N] (1-based) right after each claim.',
       '- If the answer is not in the document, say so plainly instead of guessing.',

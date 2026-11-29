@@ -9,8 +9,8 @@ let env: ReturnType<typeof testEnv>;
 beforeEach(() => {
   db = new TestD1();
   env = testEnv(db, {
+    AI_MANAGED_OPENROUTER_API_KEY: 'sk-or-test',
     AI_MANAGED_API_KEY: 'oc_sk_test',
-    AI_MANAGED_FALLBACK_API_KEY: 'sk-or-test',
   });
 });
 
@@ -34,31 +34,35 @@ async function post(body: unknown): Promise<Response> {
   );
 }
 
-describe('managed AI fallback chain', () => {
-  it('tries Go, then OpenCode free, then OpenRouter before answering', async () => {
+/** A minimal valid OpenAI-compatible SSE turn. */
+function openAiStream(text: string): Response {
+  return new Response(
+    [
+      `data: {"choices":[{"index":0,"delta":{"content":${JSON.stringify(text)}}}]}`,
+      '',
+      'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}',
+      '',
+      'data: [DONE]',
+      '',
+      '',
+    ].join('\n'),
+    { status: 200, headers: { 'content-type': 'text/event-stream' } },
+  );
+}
+
+describe('managed AI provider order', () => {
+  it('uses OpenRouter first and never calls OpenCode when it answers', async () => {
     const calls: string[] = [];
-    const fetchSpy = vi.fn(
-      async (input: RequestInfo | URL, _init?: RequestInit): Promise<Response> => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, _init?: RequestInit): Promise<Response> => {
         const url = String(input);
         calls.push(url);
-        if (url.includes('opencode.ai')) {
-          return new Response('forbidden', { status: 403 });
-        }
-        return new Response(
-          [
-            'data: {"choices":[{"index":0,"delta":{"content":"ok"}}]}',
-            '',
-            'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}',
-            '',
-            'data: [DONE]',
-            '',
-            '',
-          ].join('\n'),
-          { status: 200, headers: { 'content-type': 'text/event-stream' } },
-        );
-      },
+        return url.includes('openrouter.ai')
+          ? openAiStream('ok')
+          : new Response('forbidden', { status: 403 });
+      }),
     );
-    vi.stubGlobal('fetch', fetchSpy);
 
     const response = await post({
       system: '',
@@ -66,18 +70,41 @@ describe('managed AI fallback chain', () => {
       tools: [],
       feature: 'chat',
     });
-
-    expect(response.status).toBe(200);
     const text = await response.text();
 
-    expect(calls).toHaveLength(3);
-    expect(calls[0]).toContain('opencode.ai/inference/go');
-    expect(calls[1]).toContain('opencode.ai/inference/openai');
-    expect(calls[2]).toContain('openrouter.ai');
-
-    expect(text).toContain('"label":"opencode-go"');
-    expect(text).toContain('"label":"opencode-free"');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain('openrouter.ai');
     expect(text).toContain('"label":"openrouter"');
+    expect(text).not.toContain('"label":"opencode-go"');
     expect(text).toContain('"text":"ok"');
+  });
+
+  it('falls back to OpenCode Go when OpenRouter fails before output', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, _init?: RequestInit): Promise<Response> => {
+        const url = String(input);
+        calls.push(url);
+        if (url.includes('openrouter.ai')) return new Response('nope', { status: 500 });
+        if (url.includes('opencode.ai/inference/go')) return openAiStream('fallback ok');
+        return new Response('forbidden', { status: 403 });
+      }),
+    );
+
+    const response = await post({
+      system: '',
+      messages: [{ role: 'user', text: 'hello' }],
+      tools: [],
+      feature: 'chat',
+    });
+    const text = await response.text();
+
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toContain('openrouter.ai');
+    expect(calls[1]).toContain('opencode.ai/inference/go');
+    expect(text).toContain('"label":"openrouter"');
+    expect(text).toContain('"label":"opencode-go"');
+    expect(text).toContain('"text":"fallback ok"');
   });
 });

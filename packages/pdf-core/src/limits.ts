@@ -174,8 +174,8 @@ export const LIMITS = {
     managedMaxOutputTokens: 4096,
     /** Characters of document text one browser AI run may hold. */
     clientMaxContextChars: 400_000,
-    /** Model round-trips one browser agent run may take. */
-    clientMaxTurns: 24,
+    /** Model round-trips one browser agent run may take. Kept low for Workers Free. */
+    clientMaxTurns: 12,
   },
 } as const;
 

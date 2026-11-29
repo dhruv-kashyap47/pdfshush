@@ -49,9 +49,9 @@ export interface AgentLoopEvents<TSnapshot> {
 
 /** Context compaction config (budget tracked in UTF-8 bytes rather than message count) */
 export interface CompactionOptions {
-  /** History size that triggers compaction (UTF-8 bytes, default 256KB) */
+  /** History size that triggers compaction (UTF-8 bytes, default 96KB) */
   maxBytes?: number
-  /** Size of recent messages kept after compaction (bytes, default 96KB, cut at a user boundary) */
+  /** Size of recent messages kept after compaction (bytes, default 32KB, cut at a user boundary) */
   keepRecentBytes?: number
   /** Disable LLM summarization and use only the mechanical digest (for tests/offline) */
   disableLlmSummary?: boolean
@@ -75,14 +75,18 @@ export interface AgentLoopOptions<TSnapshot = unknown> {
   systemSuffix?(): string
 }
 
-const COMPACT_MAX_BYTES = 256 * 1024
+/**
+ * Compaction budgets for the Workers Free request ceiling: keep the history
+ * below 96 KB so compaction runs before the edge gateway's 120k-character cap.
+ */
+const COMPACT_MAX_BYTES = 96 * 1024
 /** Per-turn cap on streamed text / reasoning (UTF-16 units); a stream that never ends must not grow memory without bound */
 const TURN_STREAM_MAX_CHARS = 2 * 1024 * 1024
 function turnBudgetError(kind: 'text' | 'reasoning'): string {
   const mib = TURN_STREAM_MAX_CHARS / (1024 * 1024)
   return `The model streamed more than ${mib} MiB of ${kind} in a single turn; the run was stopped. Please send the request again`
 }
-const COMPACT_KEEP_RECENT_BYTES = 96 * 1024
+const COMPACT_KEEP_RECENT_BYTES = 32 * 1024
 /** Pre-truncation of each tool output in the summary request (the compaction request itself must not blow up on huge outputs) */
 const SUMMARIZE_TOOL_OUTPUT_MAX = 2_000
 const SUMMARIZE_TIMEOUT_MS = 30_000
@@ -501,6 +505,9 @@ export class AgentLoop<TSnapshot = unknown> {
   private generation = 0
   /** per-run abort: aborted on cancel(); long tools (e.g. generate_deck) use it to break internal loops */
   private abortController: AbortController | null = null
+  /** pause at the next tool batch or model turn; the in-flight stream still finishes */
+  private paused = false
+  private pauseWaiters: Array<() => void> = []
 
   constructor(options: AgentLoopOptions<TSnapshot>) {
     this.options = options
@@ -583,6 +590,7 @@ export class AgentLoop<TSnapshot = unknown> {
     if (this.running || !instruction) return
     this.running = true
     this.cancelled = false
+    this.paused = false
     this.turns = 0
     this.finalizing = false
     this.mutationSeen = false
@@ -803,9 +811,33 @@ export class AgentLoop<TSnapshot = unknown> {
     }
   }
 
+  /** Pause before the next tool batch or model turn. The in-flight stream finishes first. */
+  pause(): void {
+    if (this.running) this.paused = true
+  }
+
+  /** Continue a paused run. */
+  resume(): void {
+    this.paused = false
+    this.releasePauseWaiters()
+  }
+
+  private releasePauseWaiters(): void {
+    const waiters = this.pauseWaiters
+    this.pauseWaiters = []
+    for (const resolve of waiters) resolve()
+  }
+
+  private async waitWhilePaused(): Promise<void> {
+    if (!this.paused) return
+    await new Promise<void>((resolve) => this.pauseWaiters.push(resolve))
+  }
+
   cancel(): void {
     if (!this.running) return
     this.cancelled = true
+    this.paused = false
+    this.releasePauseWaiters()
     // abort lets long tools mid-execution (internal LLM loops etc.) stop promptly
     this.abortController?.abort()
     // Waiting out a retry backoff: finalize here. A run that already committed
@@ -836,6 +868,8 @@ export class AgentLoop<TSnapshot = unknown> {
   reset(): void {
     this.generation++
     this.clearRetryTimer()
+    this.paused = false
+    this.releasePauseWaiters()
     this.abortController?.abort()
     this.handle?.cancel()
     this.handle = null
@@ -1041,6 +1075,12 @@ export class AgentLoop<TSnapshot = unknown> {
   private async finishTurn(): Promise<void> {
     const { events, skill, captureSnapshot } = this.options
     const toolCalls = this.toolCalls
+    const turnGeneration = this.generation
+
+    // Pause before executing a tool batch, so the user can stop a run after
+    // seeing what the model wants to do. A final text turn never waits.
+    if (toolCalls.length > 0) await this.waitWhilePaused()
+    if (turnGeneration !== this.generation) return
 
     // Claimed-action guard: before accepting a final text turn, let the skill
     // check the claims in it against the tools that actually ran this run.
@@ -1060,6 +1100,8 @@ export class AgentLoop<TSnapshot = unknown> {
         // No onTurnEnd here: UIs use it to seal the current assistant bubble,
         // which would keep the rejected claim visible. Without it, the
         // corrective turn's cumulative onText overwrites the bubble in place.
+        await this.waitWhilePaused()
+        if (turnGeneration !== this.generation) return
         this.startTurn()
         return
       }
@@ -1280,6 +1322,8 @@ export class AgentLoop<TSnapshot = unknown> {
     // Long runs (e.g. page-by-page generation) over budget mid-way: truncate stale tool outputs so each turn doesn't resend a huge payload
     this.squashStaleToolOutputs()
     events?.onTurnEnd?.()
+    await this.waitWhilePaused()
+    if (turnGeneration !== this.generation) return
     this.startTurn()
   }
 }

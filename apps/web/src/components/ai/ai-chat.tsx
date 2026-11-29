@@ -19,6 +19,9 @@ import {
   ArrowUp,
   Check,
   Loader2,
+  Pause,
+  Play,
+  RotateCcw,
   Sparkles,
   Square,
 } from 'lucide-react';
@@ -126,6 +129,12 @@ let nextMessageId = 1;
 const joinTurns = (settled: string, current: string): string =>
   settled && current ? `${settled}\n\n${current}` : settled || current;
 
+/** Compact run clock: 0:07, 1:42. */
+function formatElapsed(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 /** Assistant text with each `[page N]` rendered as a jump chip. */
 function AnswerText({
   text,
@@ -187,6 +196,9 @@ export function AiChat({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
   const [runningTool, setRunningTool] = useState<string | null>(null);
   const [usage, setUsage] = useState<AgentTokenUsage | null>(null);
   const [turnCount, setTurnCount] = useState(0);
@@ -197,6 +209,8 @@ export function AiChat({
   settingsRef.current = settings;
 
   const assistantIdRef = useRef<number | null>(null);
+  const startedAtRef = useRef<number | null>(null);
+  const lastInstructionRef = useRef('');
   const settledRef = useRef('');
   const fullTextRef = useRef('');
   const showPageRef = useRef(onShowPage);
@@ -257,6 +271,9 @@ export function AiChat({
         },
         onDone(result: AgentRunResult) {
           setBusy(false);
+          setPaused(false);
+          setFailed(false);
+          startedAtRef.current = null;
           setRunningTool(null);
           lastCum = '';
           updateAssistant((message) => {
@@ -275,6 +292,9 @@ export function AiChat({
         },
         onError(error) {
           setBusy(false);
+          setPaused(false);
+          setFailed(true);
+          startedAtRef.current = null;
           setRunningTool(null);
           updateAssistant((message) => ({
             ...message,
@@ -298,6 +318,11 @@ export function AiChat({
     (instruction: string) => {
       const text = instruction.trim();
       if (!text || busy) return;
+      lastInstructionRef.current = text;
+      startedAtRef.current = Date.now();
+      setElapsedMs(0);
+      setPaused(false);
+      setFailed(false);
       settledRef.current = '';
       fullTextRef.current = '';
       const assistantId = nextMessageId++;
@@ -315,6 +340,19 @@ export function AiChat({
     },
     [busy, loop],
   );
+
+  const retry = useCallback(() => {
+    const instruction = lastInstructionRef.current;
+    if (instruction) send(instruction);
+  }, [send]);
+
+  useEffect(() => {
+    if (!busy) return;
+    const timer = window.setInterval(() => {
+      if (startedAtRef.current !== null) setElapsedMs(Date.now() - startedAtRef.current);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [busy]);
 
   const autoRanRef = useRef(false);
   useEffect(() => {
@@ -404,11 +442,13 @@ export function AiChat({
   }, [input]);
 
   const lastAssistantId = [...messages].reverse().find((message) => message.role === 'assistant')?.id;
-  const statusLine = runningTool
-    ? (toolCopy(runningTool) ?? 'Working') + '…'
-    : busy
-      ? 'Thinking…'
-      : null;
+  const statusLine = paused
+    ? 'Paused at the next step'
+    : runningTool
+      ? (toolCopy(runningTool) ?? 'Working') + '…'
+      : busy
+        ? 'Thinking…'
+        : null;
   const usageLabel =
     usage && (usage.inputTokens || usage.outputTokens)
       ? `${usage.inputTokens ?? 0} in, ${usage.outputTokens ?? 0} out`
@@ -422,13 +462,13 @@ export function AiChat({
           <p className="studio-chat-hint">{hint}</p>
         </div>
         <span
-          className={cn('studio-live', busy ? 'is-busy' : 'is-quiet')}
-          title={busy ? 'The assistant is working' : 'The assistant is idle'}
+          className={cn('studio-live', paused ? 'is-paused' : busy ? 'is-busy' : 'is-quiet')}
+          title={paused ? 'Paused at the next step' : busy ? 'The assistant is working' : 'The assistant is idle'}
           role="status"
           aria-live="polite"
         >
           <span className="studio-live-dot" aria-hidden />
-          {busy ? 'Working' : 'Ready'}
+          {paused ? 'Paused' : busy ? 'Working' : 'Ready'}
         </span>
       </header>
 
@@ -542,14 +582,38 @@ export function AiChat({
         ))}
       </div>
 
-      {usageLabel || (busy && turnCount > 1) ? (
+      {usageLabel || busy || failed ? (
         <div className="studio-thread-foot">
-          {busy && statusLine ? (
+          {busy ? (
             <span className="inline-flex items-center gap-1.5">
-              <Loader2 className="h-2.5 w-2.5 animate-spin" /> {statusLine}
+              {paused ? (
+                <Pause className="h-2.5 w-2.5" />
+              ) : (
+                <Loader2 className="h-2.5 w-2.5 animate-spin" />
+              )}
+              {statusLine}
+            </span>
+          ) : failed ? (
+            <span>Run stopped</span>
+          ) : null}
+          {busy ? (
+            <span className="tabular-nums">
+              Step {Math.min(turnCount + 1, LIMITS.ai.clientMaxTurns)} of{' '}
+              {LIMITS.ai.clientMaxTurns} · {formatElapsed(elapsedMs)}
             </span>
           ) : null}
-          {busy && turnCount > 1 ? <span>, pass {turnCount + 1}</span> : null}
+          {failed && !busy ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 text-xs"
+              onClick={retry}
+              data-testid="ai-retry"
+            >
+              <RotateCcw className="mr-1.5 h-3 w-3" /> Retry
+            </Button>
+          ) : null}
           {usageLabel ? <span className="ml-auto tabular-nums">{usageLabel}</span> : null}
         </div>
       ) : null}
@@ -584,20 +648,46 @@ export function AiChat({
           />
           <div className="studio-composer-bar">
             <span className="studio-composer-hint">
-              {busy ? 'Streaming the answer' : 'Enter to send. Shift + Enter for a new line.'}
+              {paused
+                ? 'Paused. Continue when you are ready.'
+                : busy
+                  ? 'Streaming the answer'
+                  : 'Enter to send. Shift + Enter for a new line.'}
             </span>
             {busy ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="studio-stop"
-                onClick={() => loop.cancel()}
-                data-testid="ai-stop"
-              >
-                <Square className="h-3 w-3" />
-                <span className="sr-only">Stop</span>
-              </Button>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="studio-stop"
+                  onClick={() => {
+                    if (paused) {
+                      loop.resume();
+                      setPaused(false);
+                    } else {
+                      loop.pause();
+                      setPaused(true);
+                    }
+                  }}
+                  data-testid="ai-pause"
+                  aria-label={paused ? 'Continue' : 'Pause at the next step'}
+                >
+                  {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
+                  <span className="sr-only">{paused ? 'Continue' : 'Pause'}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="studio-stop"
+                  onClick={() => loop.cancel()}
+                  data-testid="ai-stop"
+                >
+                  <Square className="h-3 w-3" />
+                  <span className="sr-only">Stop</span>
+                </Button>
+              </div>
             ) : (
               <Button
                 type="submit"

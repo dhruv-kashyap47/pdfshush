@@ -100,15 +100,18 @@ export interface Env {
   SESSION_COOKIE_SECURE?: string;
 
   /**
-   * Managed AI. Off unless an OpenCode key resolves. Chat/summarize use the
-   * free Beam model; edit/redact use DeepSeek because they must call tools.
-   * The OpenCode free route and OpenRouter are optional ordered fallbacks.
+   * Managed AI. Off unless an OpenRouter or OpenCode key resolves. OpenRouter
+   * is tried first; OpenCode Go and the OpenCode free route follow. Chat/
+   * summarize use Beam Free on the OpenCode legs; edit/redact use DeepSeek
+   * because they must call tools.
    */
   AI_MANAGED_API_KEY?: string;
   AI_MANAGED_CHAT_MODEL?: string;
   AI_MANAGED_TOOLS_MODEL?: string;
   AI_MANAGED_FREE_CHAT_MODEL?: string;
   AI_MANAGED_FREE_TOOLS_MODEL?: string;
+  /** OpenRouter key (primary). `AI_MANAGED_FALLBACK_API_KEY` remains an alias. */
+  AI_MANAGED_OPENROUTER_API_KEY?: string;
   AI_MANAGED_FALLBACK_API_KEY?: string;
   AI_MANAGED_FALLBACK_MODEL?: string;
   AI_MANAGED_GO_BASE_URL?: string;

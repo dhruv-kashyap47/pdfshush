@@ -43,8 +43,10 @@ const MAX_TOOLS = 32;
  * Total prompt ceiling. The per-field limits alone would allow 64k + 200 × 1M of
  * text, which is several hundred thousand tokens and would blow both the free
  * model's context window and the point of metering messages rather than tokens.
+ * 120k is the Workers Free budget: JSON parsing and validation must stay under
+ * the 10 ms CPU limit, and the agent compacts before this line.
  */
-const MAX_TOTAL_CHARS = 300_000;
+const MAX_TOTAL_CHARS = 120_000;
 /**
  * Hard request-body ceiling. The free Worker has 128 MiB of memory and no
  * reason to parse a larger JSON document: the real prompt cap is 300k

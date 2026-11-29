@@ -2518,4 +2518,33 @@ describe('AgentLoop usage', () => {
     await flush()
     expect(onDone.mock.calls[1][0].usage).toEqual({ inputTokens: 100, outputTokens: 10 })
   })
+
+  it('pauses before executing a tool batch and resumes', async () => {
+    const executed = vi.fn(() => ({ output: 'ok', summary: 'done' }))
+    let finishFirstTurn: (() => void) | undefined
+    const transport = scriptedTransport([
+      (cb) => {
+        cb.onToolCall({ id: '1', name: 'do_thing', input: {} })
+        finishFirstTurn = () => cb.onDone()
+      },
+      (cb) => {
+        cb.onDelta('finished')
+        cb.onDone()
+      },
+    ])
+    const onDone = vi.fn()
+    const loop = new AgentLoop({ transport, skill: makeSkill(executed), events: { onDone } })
+
+    loop.run('q')
+    await flush()
+    loop.pause()
+    finishFirstTurn?.()
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(executed).not.toHaveBeenCalled()
+
+    loop.resume()
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(executed).toHaveBeenCalledTimes(1)
+    expect(onDone).toHaveBeenCalled()
+  })
 })

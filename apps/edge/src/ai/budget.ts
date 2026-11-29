@@ -31,11 +31,11 @@ export const AI_LIMITS = {
   proPerMonth: 500,
   proPerDay: 60,
   /**
-   * Defaults assume a $10+ OpenRouter fallback account (1,000 free-model
+   * Defaults assume a $10+ OpenRouter primary account (1,000 free-model
    * requests/day). Below $10 the account has 50/day, so set
    * `AI_ANON_GLOBAL_PER_DAY` and `AI_PRO_GLOBAL_PER_DAY` to 30 and 10 in
    * `wrangler.jsonc` until the credit is bought. The two deployment caps must
-   * always sum to less than the fallback quota; the Go leg has its own plan
+   * always sum to less than the OpenRouter quota; the Go leg has its own plan
    * allowance.
    */
   anonymousGlobalPerDay: 700,

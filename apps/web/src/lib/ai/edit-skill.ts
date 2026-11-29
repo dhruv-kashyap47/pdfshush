@@ -1398,6 +1398,7 @@ export function createPdfEditSkill(doc: AiDocument, options: AiEditSkillOptions 
     `The document has ${pageCount} page(s). You cannot see it except through the tools.`,
     ...(textGap ? [textGap] : []),
     'Rules:',
+    '- Before your first tool call, write one short sentence naming what you will inspect and change.',
     '- On a large document, call scan_document first to find which pages matter, then read_pages those.',
     '- Read the page(s) you intend to change first, with read_pages or search_text, and quote text verbatim from the file.',
     '- Make changes with the edit tools; each one queues a change and returns a confirmation. Queue every change the request needs.',
