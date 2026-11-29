@@ -5,7 +5,7 @@
  *
  *  - **server** -- the SPA, the Express API, the BullMQ worker and Redis are
  *    deployed together. Accounts, workflow recipes, the public REST API, the
- *    MCP server and the managed-AI trial all work. This is the default, and
+ *    MCP server and pdfshush AI all work. This is the default, and
  *    every build made before 2026-11-13 is this shape.
  *
  *  - **frontend** -- the SPA alone, on a static host (Cloudflare Pages). The
@@ -23,8 +23,8 @@
  *
  * With the switch off the app does not pretend the server is missing. It says
  * so once, in plain language, and it removes the controls that could only
- * fail: no sign-in button, no account panel, no workflow runner, no managed-AI
- * trial, and an API console that documents the surface without pretending it
+ * fail: no sign-in button, no account panel, no workflow runner, no pdfshush AI,
+ * and an API console that documents the surface without pretending it
  * is reachable. What is left is the product's real claim -- 48 tools that run
  * locally, with no upload and no account.
  */
@@ -50,5 +50,5 @@ export const SERVER_UNAVAILABLE_CODE = 'server_unavailable';
  */
 export const SERVER_UNAVAILABLE_MESSAGE =
   'This deployment runs the tools in your browser only. The pdfshush server (API, worker and ' +
-  'queue) is not deployed here, so accounts, workflow recipes, the REST API and the managed-AI ' +
-  'trial are unavailable. Every tool on this site still runs locally, with no upload.';
+  'queue) is not deployed here, so accounts, workflow recipes, the REST API and pdfshush AI ' +
+  'are unavailable. Every tool on this site still runs locally, with no upload.';

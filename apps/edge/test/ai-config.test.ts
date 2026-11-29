@@ -49,6 +49,11 @@ describe('managed AI target chains', () => {
     expect(config.tools).toHaveLength(1);
   });
 
+  it('accepts the old fallback key name as an alias', () => {
+    const config = managedAiConfig({ AI_MANAGED_FALLBACK_API_KEY: 'sk-or-old' } as Env)!;
+    expect(config.chat[0]).toMatchObject({ label: 'openrouter', apiKey: 'sk-or-old' });
+  });
+
   it('honours off for the free attempt', () => {
     const config = managedAiConfig({
       ...openCode,

@@ -49,7 +49,7 @@ const MAX_TOOLS = 32;
 const MAX_TOTAL_CHARS = 120_000;
 /**
  * Hard request-body ceiling. The free Worker has 128 MiB of memory and no
- * reason to parse a larger JSON document: the real prompt cap is 300k
+ * reason to parse a larger JSON document: the real prompt cap is 120k
  * characters, and the largest legitimate tool history is well under this.
  * Checked from the header *and* while streaming, because the header is optional
  * and must not be trusted on its own.
@@ -301,10 +301,18 @@ aiRoutes.post('/api/ai/chat', async (c) => {
   c.req.raw.signal.addEventListener('abort', () => abort.abort());
 
   const encoder = new TextEncoder();
+  /** Set when the client disconnects or the stream closes; enqueueing after that throws. */
+  let closed = false;
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (event: string, data: unknown) => {
-        controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+        } catch {
+          // The reader is gone (tab closed or request aborted); stop writing.
+          closed = true;
+        }
       };
 
       let started = false;
@@ -392,6 +400,7 @@ aiRoutes.post('/api/ai/chat', async (c) => {
         });
         send('error', { message });
       } finally {
+        closed = true;
         try {
           controller.close();
         } catch {
@@ -400,6 +409,7 @@ aiRoutes.post('/api/ai/chat', async (c) => {
       }
     },
     cancel() {
+      closed = true;
       abort.abort();
     },
   });

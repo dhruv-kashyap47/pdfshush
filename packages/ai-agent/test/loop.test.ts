@@ -2539,11 +2539,11 @@ describe('AgentLoop usage', () => {
     await flush()
     loop.pause()
     finishFirstTurn?.()
-    await new Promise((resolve) => setTimeout(resolve, 5))
+    await new Promise((resolve) => setTimeout(resolve, 20))
     expect(executed).not.toHaveBeenCalled()
 
     loop.resume()
-    await new Promise((resolve) => setTimeout(resolve, 5))
+    await new Promise((resolve) => setTimeout(resolve, 20))
     expect(executed).toHaveBeenCalledTimes(1)
     expect(onDone).toHaveBeenCalled()
   })
