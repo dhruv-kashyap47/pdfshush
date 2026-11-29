@@ -154,3 +154,5 @@ queries honestly.
 The WebSite schema points at `/?q={search_term_string}`. The home catalog reads
 `q` on mount and shows the filtered tool list, so the action is functional rather
 than decorative.
+
+<!-- verification: docs-only change should skip code and browser jobs -->
