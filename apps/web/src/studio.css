@@ -1638,44 +1638,167 @@
   color: var(--muted-foreground);
 }
 
-.studio-segment {
+.studio-mode-cards {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2px;
-  margin-top: 5px;
-  padding: 2px;
-  border: 1px solid var(--studio-hairline);
-  border-radius: 5px;
-  background: var(--studio-wash);
+  gap: 7px;
+  margin-top: 6px;
 }
 
-.studio-segment-btn {
+.studio-mode-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--studio-hairline);
+  border-radius: 8px;
+  background: var(--studio-wash);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.studio-mode-card:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--primary) 38%, var(--studio-hairline));
+  transform: translateY(-1px);
+}
+
+.studio-mode-card.is-active {
+  border-color: color-mix(in oklab, var(--primary) 58%, transparent);
+  background: color-mix(in oklab, var(--primary) 7%, var(--studio-wash));
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--primary) 22%, transparent),
+    0 10px 24px -18px color-mix(in oklab, var(--primary) 75%, transparent);
+}
+
+.studio-mode-card.is-managed {
+  background:
+    radial-gradient(
+      130% 130% at 0% 0%,
+      color-mix(in oklab, var(--primary) 13%, transparent),
+      transparent 62%
+    ),
+    var(--studio-wash);
+}
+
+.studio-mode-card.is-managed.is-active {
+  background:
+    radial-gradient(
+      130% 130% at 0% 0%,
+      color-mix(in oklab, var(--primary) 22%, transparent),
+      transparent 66%
+    ),
+    color-mix(in oklab, var(--primary) 6%, var(--studio-wash));
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--primary) 32%, transparent),
+    0 12px 30px -18px color-mix(in oklab, var(--primary) 85%, transparent);
+}
+
+.studio-mode-card-head {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 27px;
-  border: 0;
-  border-radius: 3px;
-  background: transparent;
-  font-size: 9.5px;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.studio-mode-card-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
+
+.studio-mode-card-title {
+  min-width: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--foreground);
+}
+
+.studio-mode-badge {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--primary) 17%, transparent);
+  color: var(--primary);
+  font-size: 7.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.studio-mode-card-copy {
+  font-size: 9px;
+  line-height: 1.4;
   color: var(--muted-foreground);
+}
+
+.studio-mode-card:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.studio-byok-expander {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 9px;
+  padding: 7px 9px;
+  border: 1px dashed var(--studio-hairline);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 9.5px;
+  text-align: left;
   cursor: pointer;
   transition:
     color 180ms ease,
-    background-color 180ms ease,
-    box-shadow 180ms ease;
+    border-color 180ms ease,
+    background-color 180ms ease;
 }
 
-.studio-segment-btn.is-active {
-  background: var(--studio-raised);
+.studio-byok-expander:hover {
+  border-color: color-mix(in oklab, var(--primary) 38%, var(--studio-hairline));
+  background: color-mix(in oklab, var(--primary) 5%, transparent);
   color: var(--foreground);
-  box-shadow: 0 1px 2px oklch(0 0 0 / 50%);
 }
 
-.studio-segment-btn:disabled {
-  opacity: 0.38;
-  cursor: not-allowed;
+.ai-managed-cta {
+  border-color: color-mix(in oklab, var(--primary) 45%, transparent);
+  background:
+    radial-gradient(
+      120% 160% at 0% 0%,
+      color-mix(in oklab, var(--primary) 16%, transparent),
+      transparent 70%
+    ),
+    var(--background, var(--studio-raised));
+  color: var(--foreground);
+}
+
+.ai-managed-cta:hover {
+  border-color: color-mix(in oklab, var(--primary) 70%, transparent);
+  background:
+    radial-gradient(
+      120% 160% at 0% 0%,
+      color-mix(in oklab, var(--primary) 24%, transparent),
+      transparent 70%
+    ),
+    var(--background, var(--studio-raised));
 }
 
 .studio-settings-fields {
@@ -2257,13 +2380,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .studio-segment {
+  .studio-mode-cards {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .studio-segment-btn {
-    justify-content: flex-start;
-    padding-left: 9px;
   }
 
   .studio-export {

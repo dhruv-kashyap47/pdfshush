@@ -54,12 +54,12 @@ export const ARCHIVED_COPY: Record<string, ArchivedCopy> = {
   mcp: {
     title: 'PDF MCP Server - Archived on This Deployment | PDFShush',
     description:
-      'The MCP bridge calls the archived REST API, so it is not available here. Chat with a PDF in the browser instead, with your own key or the managed trial.',
+      'The MCP bridge calls the archived REST API, so it is not available here. Chat with a PDF in the browser instead, with your own key or pdfshush AI.',
     what: 'lets an AI agent drive the PDF tools over the Model Context Protocol.',
     why: 'The MCP bridge calls the public REST API, which is part of the archived server tier. Shipping a client that can only call a missing API would be a broken promise, so the page says so.',
     alternative: {
       slug: 'chat-with-pdf',
-      note: 'reads the document you choose and answers questions in the browser, with BYOK or the managed trial.',
+      note: 'reads the document you choose and answers questions in the browser, with BYOK or pdfshush AI.',
     },
   },
 };

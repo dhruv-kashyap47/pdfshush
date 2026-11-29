@@ -37,7 +37,7 @@ export function AiSetupSection({
           Connect a model
         </h2>
         <p className="studio-setup-copy">
-          Bring your own key, or use the pdfshush trial. Your key stays in this browser.
+          Use pdfshush AI right away, or bring your own key. Your key stays in this browser.
         </p>
         <p className="studio-setup-note">
           <ShieldCheck className="h-3.5 w-3.5" aria-hidden />

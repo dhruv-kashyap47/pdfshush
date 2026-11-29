@@ -377,7 +377,7 @@ export function EditorAiPanel({
           </span>
           <p className="mt-2 text-sm font-medium">The document is open. The assistant needs a model.</p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Add a provider key, or use the trial. Your key stays in this browser. The editor itself
+            Add a provider key, or use pdfshush AI. Your key stays in this browser. The editor itself
             uploads nothing.
           </p>
           <div className="mt-3">{settingsCard(false)}</div>

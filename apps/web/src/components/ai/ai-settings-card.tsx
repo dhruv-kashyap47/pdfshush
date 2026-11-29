@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { Check, Eye, EyeOff, KeyRound, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, Eye, EyeOff, KeyRound, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   AI_PROVIDERS,
@@ -61,6 +61,8 @@ export function AiSettingsCard({
 }: AiSettingsCardProps) {
   const [draft, setDraft] = useState<AiSettings>(settings);
   const [showKey, setShowKey] = useState(false);
+  // In managed mode the key fields stay one click away instead of disappearing.
+  const [showByokFields, setShowByokFields] = useState(mode !== 'managed');
   const uid = useId();
   const providerFieldId = `${uid}-provider`;
   const modelFieldId = `${uid}-model`;
@@ -70,6 +72,9 @@ export function AiSettingsCard({
 
   // Adopt external changes (e.g. settings loaded after mount).
   useEffect(() => setDraft(settings), [settings]);
+
+  // A mode switch resets the expander: BYOK shows the fields, managed hides them.
+  useEffect(() => setShowByokFields(mode !== 'managed'), [mode]);
 
   const providerId = draft.provider;
   const meta = AI_PROVIDERS.find((m) => m.id === providerId);
@@ -109,8 +114,7 @@ export function AiSettingsCard({
           <div className="min-w-0">
             <h3 className="studio-settings-title">AI provider</h3>
             <p className="studio-settings-copy">
-              Bring your own key. The request goes straight from this browser to the provider, or
-              use the pdfshush trial.
+              Use pdfshush AI right away, or bring your own key. Your key never leaves this browser.
             </p>
           </div>
         </div>
@@ -118,27 +122,46 @@ export function AiSettingsCard({
 
       {onModeChange ? (
         <div className="studio-settings-mode">
-          <span className="studio-field-label">Mode</span>
-          <div className="studio-segment" role="group" aria-label="AI mode">
+          <span className="studio-field-label">How should AI run?</span>
+          <div className="studio-mode-cards" role="group" aria-label="AI mode">
             <button
               type="button"
               aria-pressed={mode === 'byok'}
               onClick={() => onModeChange('byok')}
-              className={cn('studio-segment-btn', mode === 'byok' && 'is-active')}
+              className={cn('studio-mode-card', mode === 'byok' && 'is-active')}
               data-testid="ai-mode-byok"
             >
-              <KeyRound className="h-3.5 w-3.5" /> Use my own key
+              <span className="studio-mode-card-head">
+                <span className="studio-mode-card-icon" aria-hidden>
+                  <KeyRound className="h-3.5 w-3.5" />
+                </span>
+                <span className="studio-mode-card-title">Use my own key</span>
+              </span>
+              <span className="studio-mode-card-copy">Your key stays in this browser.</span>
             </button>
             <button
               type="button"
               aria-pressed={mode === 'managed'}
               disabled={!managedAvailable}
               onClick={() => onModeChange('managed')}
-              className={cn('studio-segment-btn', mode === 'managed' && 'is-active')}
+              className={cn(
+                'studio-mode-card',
+                'is-managed',
+                mode === 'managed' && 'is-active',
+              )}
               data-testid="ai-mode-managed"
               title={managedAvailable ? undefined : 'Not offered by this deployment'}
             >
-              <Sparkles className="h-3.5 w-3.5" /> pdfshush trial
+              <span className="studio-mode-card-head">
+                <span className="studio-mode-card-icon" aria-hidden>
+                  <Sparkles className="h-3.5 w-3.5" />
+                </span>
+                <span className="studio-mode-card-title">pdfshush AI</span>
+                {managedAvailable ? <span className="studio-mode-badge">Recommended</span> : null}
+              </span>
+              <span className="studio-mode-card-copy">
+                {managedAvailable ? 'No setup. Metered daily.' : 'Not available here.'}
+              </span>
             </button>
           </div>
         </div>
@@ -146,14 +169,31 @@ export function AiSettingsCard({
 
       {mode === 'managed' ? (
         <div className="studio-settings-managed">
-          <p className="font-medium">Using the pdfshush trial</p>
+          <p className="font-medium">pdfshush AI is on</p>
           <p className="mt-1">
-            Requests go through pdfshush and are metered against a daily allowance. This is the one
-            mode where the text you ask about reaches our server. Switch to “Use my own key” to keep
-            everything in this browser.
+            No key needed. Requests go through pdfshush and count against the daily allowance. This
+            is the one mode where the text you ask about reaches our server.
           </p>
         </div>
-      ) : (
+      ) : null}
+
+      {mode === 'managed' ? (
+        <button
+          type="button"
+          className="studio-byok-expander"
+          aria-expanded={showByokFields}
+          onClick={() => setShowByokFields((shown) => !shown)}
+        >
+          <KeyRound className="h-3.5 w-3.5" aria-hidden />
+          <span>{showByokFields ? 'Hide key settings' : 'Configure my own key'}</span>
+          <ChevronDown
+            className={cn('ml-auto h-3.5 w-3.5 transition-transform', showByokFields && 'rotate-180')}
+            aria-hidden
+          />
+        </button>
+      ) : null}
+
+      {mode === 'byok' || showByokFields ? (
         <>
           <div className="studio-settings-fields">
             <div className="studio-field">
@@ -171,24 +211,6 @@ export function AiSettingsCard({
                   {AI_PROVIDERS.map((provider) => (
                     <SelectItem key={provider.id} value={provider.id}>
                       {provider.label}
-                      {/* Cost story, declared by the catalog and rendered as-is;
-                          the title spells out what the one-word tag means. */}
-                      {provider.tier ? (
-                        <span
-                          title={
-                            provider.tier === 'free'
-                              ? 'The default model here is free to run; other model ids may be paid.'
-                              : 'Pay-as-you-go, far below frontier pricing.'
-                          }
-                          className={`ml-2 text-[0.65rem] font-normal uppercase tracking-wide ${
-                            provider.tier === 'free'
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-muted-foreground'
-                          }`}
-                        >
-                          {provider.tier === 'free' ? 'Free' : 'Budget'}
-                        </span>
-                      ) : null}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -261,7 +283,9 @@ export function AiSettingsCard({
           <div className="studio-settings-foot">
             <p className="studio-settings-note">
               <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-              Stored in this browser only; never sent to pdfshush.
+              {mode === 'managed'
+                ? 'Your key is optional and stays in this browser.'
+                : 'Stored in this browser only; never sent to pdfshush.'}
             </p>
             <div className="flex items-center gap-1.5">
               {onForget ? (
@@ -293,7 +317,7 @@ export function AiSettingsCard({
             </div>
           </div>
         </>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -5670,7 +5670,7 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
                   onFiles={(next) => void handleFiles(next)}
                   note={AI_EDIT_COPY.note}
                 />
-                {stage === 'idle' && !redactAiUsable ? (
+                {stage === 'idle' ? (
                   <AiSetupSection
                     settings={redactAiSettings}
                     mode={effectiveRedactAiMode}

@@ -23,7 +23,7 @@ export function StatusPage() {
         <p>
           Workflow recipes, the public REST API and the MCP server are archived with the
           Express/BullMQ server tier. Their permanent pages explain that instead of offering a
-          broken button. Accounts, cloud sync and the managed AI trial are Worker features: they
+          broken button. Accounts, cloud sync and pdfshush AI are Worker features: they
           appear once the deployment has Google and OpenRouter secrets, and stay hidden until then.
         </p>
       </InfoSection>

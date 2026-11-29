@@ -562,16 +562,14 @@ export function AiWorkspace({ variant, autoPrompt }: AiWorkspaceProps) {
             note={copy.note}
           />
 
-          {!ready ? (
-            <AiSetupSection
-              settings={settings}
-              mode={effectiveMode}
-              managedAvailable={managedOk}
-              onSave={onSaveSettings}
-              onModeChange={changeMode}
-              {...(storedKeyPresent(settings) ? { onForget: onForgetKey } : {})}
-            />
-          ) : null}
+          <AiSetupSection
+            settings={settings}
+            mode={effectiveMode}
+            managedAvailable={managedOk}
+            onSave={onSaveSettings}
+            onModeChange={changeMode}
+            {...(storedKeyPresent(settings) ? { onForget: onForgetKey } : {})}
+          />
         </div>
       ) : error && !doc ? (
         <section className="studio-unreadable" role="alert">

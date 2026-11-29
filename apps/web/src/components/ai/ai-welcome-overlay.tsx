@@ -357,6 +357,7 @@ export function AiWelcomeOverlay({
             type="button"
             variant="outline"
             size="sm"
+            className="ai-managed-cta"
             disabled={!managedAvailable}
             title={managedAvailable ? undefined : 'Not offered by this deployment'}
             data-testid="ai-welcome-managed"
@@ -366,7 +367,7 @@ export function AiWelcomeOverlay({
             }}
           >
             <Sparkles className="mr-1.5 h-4 w-4" />
-            Too much? Use ours
+            Use pdfshush AI instead
           </Button>
           {step < STEP_COUNT ? (
             <Button type="button" size="sm" onClick={() => setStep(step + 1)}>

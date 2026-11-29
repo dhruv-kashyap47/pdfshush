@@ -24,9 +24,9 @@ export function AiTrustNotes() {
         <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
         <span>
           <span className="font-medium text-foreground">You choose what leaves.</span> The provider
-          settings show the mode in use. BYOK never reaches pdfshush; the managed trial is the one
-          path where the text you ask about reaches our server, and no file is ever uploaded in
-          either mode.
+          settings show the mode in use. BYOK never reaches pdfshush; pdfshush AI is the one path
+          where the text you ask about reaches our server, and no file is ever uploaded in either
+          mode.
         </span>
       </p>
     </div>

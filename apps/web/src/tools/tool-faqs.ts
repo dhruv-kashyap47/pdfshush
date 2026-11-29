@@ -471,7 +471,7 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
     {
       question: 'Do I need my own API key?',
       answer:
-        'You can bring a key from a supported provider, or use the managed trial where available. With a key, the request goes from this browser to the provider you chose.',
+        'You can bring a key from a supported provider, or use pdfshush AI where available. With a key, the request goes from this browser to the provider you chose.',
     },
     {
       question: 'Does it work on scanned PDFs?',
@@ -481,7 +481,7 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
     {
       question: 'Is my PDF uploaded to pdfshush?',
       answer:
-        'The file is parsed in this browser tab. The text you ask about goes to your chosen AI provider; pdfshush does not receive the document. The managed trial is the one path where that text reaches our server.',
+        'The file is parsed in this browser tab. The text you ask about goes to your chosen AI provider; pdfshush does not receive the document. pdfshush AI is the one path where that text reaches our server.',
     },
   ],
 
@@ -504,12 +504,12 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
     {
       question: 'Which AI providers can I use?',
       answer:
-        'Bring a key from a supported provider, or use the managed trial where available. Your key is stored in this browser only and is never sent to pdfshush.',
+        'Bring a key from a supported provider, or use pdfshush AI where available. Your key is stored in this browser only and is never sent to pdfshush.',
     },
     {
       question: 'Is my PDF uploaded when I chat with it?',
       answer:
-        'The file itself is parsed locally. Only the text you ask about is sent, and it goes directly to the provider you configured. The managed trial is the exception and is labelled in the provider settings.',
+        'The file itself is parsed locally. Only the text you ask about is sent, and it goes directly to the provider you configured. pdfshush AI is the exception and is labelled in the provider settings.',
     },
   ],
 
@@ -532,7 +532,7 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
     {
       question: 'Do I need an AI key?',
       answer:
-        'A bring-your-own key from a supported provider is the normal path, and a managed trial is available where configured. Your key stays in this browser.',
+        'A bring-your-own key from a supported provider is the normal path, and pdfshush AI is available where configured. Your key stays in this browser.',
     },
     {
       question: 'Is my PDF uploaded?',
