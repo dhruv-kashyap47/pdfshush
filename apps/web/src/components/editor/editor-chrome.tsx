@@ -56,8 +56,6 @@ import {
   Trash2,
   Undo2,
   X,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import {
   DndContext,
@@ -935,39 +933,22 @@ export function EditorContextBar(props: EditorContextBarProps) {
           </>
         ) : null}
         <span className="editor-context-divider editor-context-zoom" aria-hidden />
-        <ContextIcon
-          label="Zoom out (Ctrl+-)"
-          testId="editor-zoom-out"
-          className="editor-context-zoom"
-          onClick={onZoomOut}
-        >
-          <ZoomOut className="size-3.5" />
-        </ContextIcon>
-        <ZoomReadout zoom={zoom} onCommit={onZoomChange} />
-        <ContextIcon
-          label="Zoom in (Ctrl++)"
-          testId="editor-zoom-in"
-          className="editor-context-zoom"
-          onClick={onZoomIn}
-        >
-          <ZoomIn className="size-3.5" />
-        </ContextIcon>
-        <ContextIcon
-          label="Fit width (Ctrl+0)"
-          testId="editor-fit-width"
-          className="editor-context-zoom"
-          onClick={onFitWidth}
-        >
-          <Maximize2 className="size-3.5" />
-        </ContextIcon>
-        <ContextIcon
-          label="Fit page"
-          testId="editor-fit-page"
-          className="editor-context-zoom"
-          onClick={onFitPage}
-        >
-          <Scan className="size-3.5" />
-        </ContextIcon>
+        <div className="editor-zoom-group" role="group" aria-label="Zoom">
+          <ContextIcon label="Zoom out (Ctrl+-)" testId="editor-zoom-out" onClick={onZoomOut}>
+            <Minus className="size-3.5" />
+          </ContextIcon>
+          <ZoomReadout zoom={zoom} onCommit={onZoomChange} />
+          <ContextIcon label="Zoom in (Ctrl++)" testId="editor-zoom-in" onClick={onZoomIn}>
+            <Plus className="size-3.5" />
+          </ContextIcon>
+          <span className="editor-zoom-group-divider" aria-hidden />
+          <ContextIcon label="Fit width (Ctrl+0)" testId="editor-fit-width" onClick={onFitWidth}>
+            <Maximize2 className="size-3.5" />
+          </ContextIcon>
+          <ContextIcon label="Fit page" testId="editor-fit-page" onClick={onFitPage}>
+            <Scan className="size-3.5" />
+          </ContextIcon>
+        </div>
       </div>
     </div>
   );
@@ -1162,7 +1143,7 @@ function ToolContext({
   if (tool === 'ai') {
     return (
       <>
-        <Hint>The assistant proposes changes. Nothing is written until you apply.</Hint>
+        <Hint>Describe an edit.</Hint>
         {aiChangeCount > 0 ? (
           <Button
             type="button"
@@ -1528,6 +1509,21 @@ export const EditorPageRail = memo(function EditorPageRail({
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const changed = useMemo(() => new Set(changedPages ?? []), [changedPages]);
   const [menu, setMenu] = useState<{ x: number; y: number; pageIndex: number } | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // Opening the rail on page 100 used to show page 1, leaving the user to hunt
+  // for their place. `nearest` is a no-op when the active thumbnail is already
+  // on screen, so this can follow the page without fighting a reader who is
+  // browsing the rail (their scroll does not change the active page).
+  useEffect(() => {
+    if (!open || items.length === 0) return undefined;
+    const frame = requestAnimationFrame(() => {
+      listRef.current
+        ?.querySelector<HTMLElement>(`[data-page-index="${currentPage}"]`)
+        ?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, items.length, currentPage]);
 
   useEffect(() => {
     if (!menu) return undefined;
@@ -1582,7 +1578,7 @@ export const EditorPageRail = memo(function EditorPageRail({
           items={items.map((item) => String(item.position))}
           strategy={verticalListSortingStrategy}
         >
-          <div className="editor-page-rail-list">
+          <div className="editor-page-rail-list" ref={listRef}>
             {items.map((item) => (
               <PageRailThumb
                 key={item.position}

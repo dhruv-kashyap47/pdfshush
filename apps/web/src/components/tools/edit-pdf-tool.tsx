@@ -230,6 +230,8 @@ const NUDGE_COALESCE_MS = 400;
 
 /** Text-run requests are chunked so a 500-page document is not one giant job. */
 const RUN_PAGE_CHUNK = 40;
+/** Delay before the rail starts its own renders, so the first page wins. */
+const RAIL_THUMB_DELAY_MS = 450;
 /** Shared empty props so untouched pages never re-render. */
 const NO_OBJECTS: EditorObject[] = [];
 const NO_WIDGETS: FormWidgetInfo[] = [];
@@ -385,6 +387,13 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
     setZoom,
   } = editor;
   const [rasters, setRasters] = useState<Record<number, { url: string; widthPx: number }>>({});
+  /**
+   * Small, page-sized previews for the rail, independent of the canvas zoom.
+   * They are rendered once per document so a 150-page file shows 150 real
+   * thumbnails instead of skeletons that only fill in when the canvas is
+   * scrolled to that page.
+   */
+  const [railThumbs, setRailThumbs] = useState<Record<number, string>>({});
   const [runsByPage, setRunsByPage] = useState<Record<number, TextRun[]>>({});
   /** Structured page layouts, fetched alongside the legacy runs. */
   const [layoutsByPage, setLayoutsByPage] = useState<Record<number, PageLayout>>({});
@@ -551,6 +560,10 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
   const rasterActive = useRef(0);
   const runsFetched = useRef(new Set<number>());
   const runsInflight = useRef(new Set<number>());
+  const railThumbsRef = useRef(railThumbs);
+  railThumbsRef.current = railThumbs;
+  const railThumbsFetched = useRef(new Set<number>());
+  const railThumbsTimer = useRef<number | undefined>(undefined);
   const capabilitiesFetched = useRef(new Set<number>());
   const colorsFetched = useRef(new Set<number>());
   const runFailures = useRef(new Map<number, number>());
@@ -906,6 +919,60 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
   const ensureRunsRef = useRef(ensureRuns);
   ensureRunsRef.current = ensureRuns;
 
+  /* --------------------------------------------------------- rail thumbs */
+
+  /**
+   * Renders the page rail's previews once per document.
+   *
+   * The rail used to borrow the canvas rasters, which only exist for pages the
+   * canvas has scrolled past. A 150-page document therefore showed a handful of
+   * previews and 130 dark skeletons, and scrolling the rail itself never asked
+   * for anything. These previews are a fraction of a canvas bitmap, so the
+   * whole document fits comfortably in memory and every page is available at a
+   * glance.
+   */
+  const ensureRailThumbnails = useCallback(async (indexes: number[]): Promise<void> => {
+    const file = fileRef.current;
+    if (!file) return;
+    const generation = docGeneration.current;
+    const wanted = indexes.filter((index) => !railThumbsFetched.current.has(index));
+    if (wanted.length === 0) return;
+
+    try {
+      const input = [{ name: file.name, data: new Uint8Array(await file.arrayBuffer()) }];
+      const result = await jobPool.run<ThumbnailsOutput>(
+        'thumbnails',
+        input,
+        { targetWidthPx: 240, pageIndexes: wanted },
+        { timeoutMs: timeoutForPageCount(wanted.length) },
+      );
+      if (generation !== docGeneration.current) return;
+      const thumbnails = result.documents[0]?.thumbnails ?? [];
+      const additions: Record<number, string> = {};
+      thumbnails.forEach((thumb, index) => {
+        const pageIndex = wanted[index];
+        if (pageIndex === undefined) return;
+        additions[pageIndex] = URL.createObjectURL(
+          new Blob([thumb.data], { type: thumb.mimeType }),
+        );
+      });
+      if (Object.keys(additions).length > 0) {
+        setRailThumbs((previous) => {
+          const next = { ...previous, ...additions };
+          for (const pageIndex of Object.keys(additions)) {
+            const old = previous[Number(pageIndex)];
+            if (old) URL.revokeObjectURL(old);
+          }
+          return next;
+        });
+      }
+      for (const pageIndex of wanted) railThumbsFetched.current.add(pageIndex);
+    } catch {
+      // Previews are cosmetic: a failure must not interrupt editing or raise a
+      // toast. The pages keep their numbered placeholder.
+    }
+  }, []);
+
   /* ------------------------------------------------------------- setup */
 
   /**
@@ -923,6 +990,14 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
     for (const raster of Object.values(rastersRef.current)) URL.revokeObjectURL(raster.url);
     rastersRef.current = {};
     setRasters({});
+    if (railThumbsTimer.current !== undefined) {
+      clearTimeout(railThumbsTimer.current);
+      railThumbsTimer.current = undefined;
+    }
+    for (const url of Object.values(railThumbsRef.current)) URL.revokeObjectURL(url);
+    railThumbsRef.current = {};
+    setRailThumbs({});
+    railThumbsFetched.current.clear();
     setRunsByPage({});
     setLayoutsByPage({});
     layoutsByPageRef.current = {};
@@ -1030,7 +1105,9 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
     () => () => {
       docGeneration.current += 1;
       if (nudgeCloseTimer.current !== undefined) clearTimeout(nudgeCloseTimer.current);
+      if (railThumbsTimer.current !== undefined) clearTimeout(railThumbsTimer.current);
       for (const raster of Object.values(rastersRef.current)) URL.revokeObjectURL(raster.url);
+      for (const url of Object.values(railThumbsRef.current)) URL.revokeObjectURL(url);
     },
     [],
   );
@@ -1159,6 +1236,13 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
     void ensureRuns(
       Array.from({ length: Math.min(WARM_RUN_PAGES, doc.pageCount) }, (_, index) => index),
     );
+    // Every page gets a real preview, not just the ones the canvas happens to
+    // have rendered. Delayed slightly so the first page paints before the
+    // preview batch starts parsing the same file.
+    const allPages = Array.from({ length: doc.pageCount }, (_, index) => index);
+    railThumbsTimer.current = window.setTimeout(() => {
+      void ensureRailThumbnails(allPages);
+    }, RAIL_THUMB_DELAY_MS);
   };
 
   /**
@@ -4147,9 +4231,9 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
         displayNumber: position + 1,
         width: page.displayWidthPt ?? page.widthPt,
         height: page.displayHeightPt ?? page.heightPt,
-        url: rasters[page.index]?.url ?? null,
+        url: railThumbs[page.index] ?? rasters[page.index]?.url ?? null,
       })),
-    [displayPages, rasters],
+    [displayPages, railThumbs, rasters],
   );
 
   const aiSelection = useMemo(
@@ -4464,7 +4548,7 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
     : isOrganize
       ? 'Drag pages to reorder'
       : assistantActive
-        ? 'Review proposals before applying'
+        ? ''
         : TOOL_HELP[tool];
   const handleDelete = () => {
     if (textSelection) {

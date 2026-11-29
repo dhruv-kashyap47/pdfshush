@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { KeyRound, Loader2, Settings2, ShieldCheck, Sparkles } from 'lucide-react';
+import { KeyRound, Loader2, Settings2, Sparkles } from 'lucide-react';
 import type { AiSettings } from '@pdfshush/ai-provider/browser';
 import { AiChat } from '@/components/ai/ai-chat';
 import { AiSettingsCard } from '@/components/ai/ai-settings-card';
@@ -335,18 +335,7 @@ export function EditorAiPanel({
         <span className="editor-ai-glyph" aria-hidden>
           <Sparkles className="size-3.5" />
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="editor-ai-title">Assistant</p>
-          <p className="editor-ai-sub">
-            {reading
-              ? `Reading page text, ${Math.round(readProgress * 100)}%`
-              : readError
-                ? 'Could not read the document'
-                : changeCount > 0
-                  ? `${changeCount} proposed change${changeCount === 1 ? '' : 's'}`
-                  : 'Describe a change. Nothing is written until you apply.'}
-          </p>
-        </div>
+        <p className="editor-ai-title min-w-0 flex-1">Assistant</p>
         {changeCount > 0 ? (
           <span className="editor-ai-count" data-testid="ai-change-count">
             <CountUp to={changeCount} duration={dur(UI.standard)} />
@@ -371,15 +360,18 @@ export function EditorAiPanel({
           <p className="mt-1 text-xs leading-relaxed opacity-80">{readError}</p>
         </div>
       ) : !ready ? (
-        <SpotlightCard className="editor-ai-gate" intensity={0.06} borderGlow={0.4}>
-          <span className="editor-ai-glyph" aria-hidden>
-            <KeyRound className="size-3.5" />
-          </span>
-          <p className="mt-2 text-sm font-medium">The document is open. The assistant needs a model.</p>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Add a provider key, or use pdfshush AI. Your key stays in this browser. The editor itself
-            uploads nothing.
-          </p>
+        <SpotlightCard
+          className="editor-ai-gate"
+          intensity={0.06}
+          borderGlow={0.4}
+          style={{ overflowY: 'auto' }}
+        >
+          <div className="editor-ai-gate-head">
+            <span className="editor-ai-glyph" aria-hidden>
+              <KeyRound className="size-3.5" />
+            </span>
+            <p>Connect a model</p>
+          </div>
           <div className="mt-3">{settingsCard(false)}</div>
         </SpotlightCard>
       ) : doc && editor ? (
@@ -387,7 +379,6 @@ export function EditorAiPanel({
           <div className="editor-ai-chat">
             {selection?.text.trim() ? (
               <div className="editor-ai-selection" data-testid="ai-selection-context">
-                <span className="editor-ai-selection-label">Context: {selection.label}</span>
                 <span className="editor-ai-selection-text">{selection.text.trim().slice(0, 160)}</span>
               </div>
             ) : null}
@@ -400,27 +391,14 @@ export function EditorAiPanel({
               skill={aiSkill}
               activePage={currentPage + 1}
               onShowPage={(page) => onShowPage(page - 1)}
-              placeholder="Describe a change, for example: highlight every date on page 1."
+              placeholder="Describe a change…"
               suggestions={SUGGESTIONS}
               title="Instructions"
-              hint="The assistant proposes; you decide."
+              showHead={false}
+              showTurnLabels={false}
+              showComposerHint={false}
               emptyLead="Describe the change you want."
-              emptyCopy={
-                doc.textPageCount < doc.pageCount
-                  ? `It reads the first ${doc.textPageCount} of ${doc.pageCount} pages of ${doc.fileName}. Every proposed change waits for your approval.`
-                  : `It reads ${doc.fileName} page by page. Every proposed change waits for your approval.`
-              }
             />
-            <div className="editor-ai-trust">
-              <ShieldCheck className="size-3.5 shrink-0" aria-hidden />
-              <p>
-                Parsed here. Only the text needed for your request reaches your provider. Page changes
-                are applied through the same verified engine as manual edits.
-                {doc.textPageCount < doc.pageCount
-                  ? ` Text search covers pages 1-${doc.textPageCount} of ${doc.pageCount}; page operations still cover every page.`
-                  : ''}
-              </p>
-            </div>
           </div>
           <EditPlanPanel
             entries={entries}

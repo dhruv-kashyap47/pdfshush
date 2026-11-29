@@ -24,7 +24,6 @@ import {
   Check,
   KeyRound,
   MousePointerClick,
-  ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -218,10 +217,7 @@ export function AiWelcomeOverlay({
               <Sparkles className="h-4 w-4" />
             </span>
             <div>
-              <h2 className="font-serif text-xl leading-tight tracking-tight">Turn on AI features</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Summarize, chat, edit and redact any PDF
-              </p>
+              <h2 className="font-serif text-xl leading-tight tracking-tight">Turn on AI</h2>
             </div>
           </div>
           <Button
@@ -246,30 +242,16 @@ export function AiWelcomeOverlay({
             />
           ))}
         </div>
-        <p
-          className="px-6 pt-2 text-[0.7rem] uppercase tracking-wide text-muted-foreground"
-          aria-live="polite"
-        >
-          Step {step} of {STEP_COUNT}
-        </p>
-
-        <div ref={stepBodyRef} className="px-6 pb-2" data-testid="ai-welcome-body">
+        <div ref={stepBodyRef} className="px-6 pb-2 pt-4" data-testid="ai-welcome-body">
           {step === 1 ? (
             <div className="py-3">
               <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/40 p-4">
                 <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <div>
-                  <p className="font-medium text-sm">AI needs one tiny thing: a key</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    It's like a password that tells the AI "this person is allowed". Nothing more. A
-                    short code you copy and paste, and your files never leave this browser.
-                  </p>
-                </div>
+                <p className="text-sm text-muted-foreground">
+                  The key works like a password for the AI. A free Groq key takes about two minutes,
+                  no card.
+                </p>
               </div>
-              <p className="mt-3 text-sm text-muted-foreground">
-                You can get one <strong>for free</strong> in about two minutes, no credit card.
-                We'll walk you through it.
-              </p>
             </div>
           ) : null}
 
@@ -301,10 +283,6 @@ export function AiWelcomeOverlay({
                 Open Groq (free)
                 <ArrowRight className="ml-auto h-4 w-4" />
               </Button>
-              <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-                No card, no trial clock. Groq's free tier is enough for everyday PDF work.
-              </p>
             </div>
           ) : null}
 
@@ -323,9 +301,6 @@ export function AiWelcomeOverlay({
                   onChange={(event) => setKey(event.target.value)}
                   onFocus={(event) => successPulse(event.currentTarget)}
                 />
-                <span className="text-xs text-muted-foreground">
-                  Starts with gsk_ . It stays in this browser and is sent only to Groq.
-                </span>
               </label>
               <Button
                 type="button"
@@ -345,9 +320,6 @@ export function AiWelcomeOverlay({
                   </>
                 )}
               </Button>
-              <p className="mt-2 text-center text-xs text-muted-foreground">
-                Didn't get a key yet? Press "Skip for now". The normal settings are still there.
-              </p>
             </div>
           ) : null}
         </div>

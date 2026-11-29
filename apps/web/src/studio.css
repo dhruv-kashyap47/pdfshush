@@ -421,6 +421,14 @@
   border-right: 1px solid var(--studio-hairline);
 }
 
+.studio-setup-intro.is-compact {
+  justify-content: flex-start;
+}
+
+.studio-setup-intro.is-compact .studio-setup-title {
+  margin-top: 14px;
+}
+
 .studio-setup-glyph {
   display: grid;
   place-items: center;
@@ -439,32 +447,6 @@
   font-weight: 400;
   line-height: 1.15;
   letter-spacing: -0.015em;
-}
-
-.studio-setup-copy {
-  margin: 7px 0 0;
-  max-width: 20rem;
-  font-size: 11.5px;
-  line-height: 1.6;
-  color: var(--muted-foreground);
-}
-
-.studio-setup-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin: auto 0 0;
-  padding-top: 18px;
-  max-width: 20rem;
-  font-size: 10px;
-  line-height: 1.5;
-  color: var(--muted-foreground);
-}
-
-.studio-setup-note svg {
-  margin-top: 1px;
-  flex-shrink: 0;
-  color: var(--primary);
 }
 
 .studio-setup-form {
@@ -1597,6 +1579,10 @@
   padding: 0;
 }
 
+.studio-settings {
+  container-type: inline-size;
+}
+
 .studio-settings:not(.is-plain) {
   padding: 15px;
   border: 1px solid var(--studio-hairline);
@@ -1630,13 +1616,6 @@
   line-height: 1.3;
 }
 
-.studio-settings-copy {
-  margin: 2px 0 0;
-  font-size: 10px;
-  line-height: 1.5;
-  color: var(--muted-foreground);
-}
-
 .studio-settings-mode {
   margin-top: 12px;
 }
@@ -1659,7 +1638,7 @@
   flex-direction: column;
   gap: 3px;
   min-width: 0;
-  padding: 9px 10px;
+  padding: 8px 9px;
   border: 1px solid var(--studio-hairline);
   border-radius: 8px;
   background: var(--studio-wash);
@@ -1735,27 +1714,6 @@
   color: var(--foreground);
 }
 
-.studio-mode-badge {
-  flex: 0 0 auto;
-  margin-left: auto;
-  padding: 1px 5px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--primary) 17%, transparent);
-  color: var(--primary);
-  font-size: 7.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  line-height: 1.4;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.studio-mode-card-copy {
-  font-size: 9px;
-  line-height: 1.4;
-  color: var(--muted-foreground);
-}
-
 .studio-mode-card:disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -1827,6 +1785,18 @@
   grid-column: 1 / -1;
 }
 
+/* The editor rail is narrower than the settings popover. Stacking the two
+   field columns there is what keeps a model id from being clipped by its own
+   input, without changing the popover's denser layout. */
+@container (max-width: 21rem) {
+  .studio-settings-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio-mode-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .studio-settings-foot {
   display: flex;
   flex-wrap: wrap;
@@ -1836,33 +1806,10 @@
   margin-top: 11px;
 }
 
-.studio-settings-note {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  font-size: 9px;
-  color: var(--muted-foreground);
-}
-
-.studio-settings-managed {
-  margin-top: 10px;
-  padding: 9px;
-  border: 1px solid color-mix(in oklab, var(--primary) 28%, transparent);
-  border-radius: 5px;
-  background: color-mix(in oklab, var(--primary) 6%, transparent);
-  font-size: 10px;
-  line-height: 1.5;
-  color: var(--muted-foreground);
-}
-
-.studio-settings-managed .font-medium {
-  color: var(--foreground);
-}
-
 .studio-settings-pop {
+  max-height: min(88vh, 46rem);
+  overflow-y: auto;
   padding: 0;
-  overflow: hidden;
   border-color: var(--studio-hairline);
 }
 

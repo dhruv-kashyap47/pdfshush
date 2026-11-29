@@ -55,7 +55,7 @@ const KIND_ICON: Record<AiEditKind, LucideIcon> = {
   stamp: Printer,
 };
 
-const COLLAPSED_HEIGHT = 68;
+const COLLAPSED_HEIGHT = 46;
 const LEDGER_CAP = 336;
 
 interface EditPlanPanelProps {
@@ -101,7 +101,6 @@ export function EditPlanPanel({
   const applyRef = useMagnetic<HTMLButtonElement>(3);
 
   const blockedCount = blocked?.length ?? 0;
-  const layoutCount = entries.filter((entry) => entry.impact === 'layout').length;
   const remaining = Math.max(0, entries.length - blockedCount);
   const expanded = entries.length > 0 || blockedCount > 0;
 
@@ -115,7 +114,7 @@ export function EditPlanPanel({
     // Header + rows + footer, capped. A one-change ledger should not steal the
     // whole thread; a long one scrolls internally.
     const content =
-      136 +
+      104 +
       entries.length * 50 +
       (blockedCount > 0 ? 128 + blockedCount * 42 : 0) +
       (applying ? 14 : 0);
@@ -172,23 +171,12 @@ export function EditPlanPanel({
         <span className="studio-glyph" aria-hidden>
           <Wand2 className="h-3.5 w-3.5" />
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="studio-ledger-title">
-            Changes to apply
-            {entries.length > 0 ? (
-              <span className="studio-ledger-count tabular-nums">{entries.length}</span>
-            ) : null}
-          </p>
-          <p className="studio-ledger-sub">
-            {entries.length === 0
-              ? 'Every proposed edit lands here first. Your original stays untouched.'
-              : `${entries.length} proposed, your original is untouched${
-                  layoutCount > 0
-                    ? ` · ${layoutCount} layout-sensitive`
-                    : ''
-                }`}
-          </p>
-        </div>
+        <p className="studio-ledger-title min-w-0 flex-1">
+          Changes to apply
+          {entries.length > 0 ? (
+            <span className="studio-ledger-count tabular-nums">{entries.length}</span>
+          ) : null}
+        </p>
         {entries.length > 0 && !applying ? (
           <button type="button" onClick={onDiscardAll} className="studio-text-btn">
             Discard all
@@ -380,7 +368,7 @@ export function EditPlanPanel({
             <span>
               {entries.length === 0
                 ? 'No changes queued'
-                : `Apply ${entries.length} change${entries.length === 1 ? '' : 's'} & download`}
+                : `Apply ${entries.length} change${entries.length === 1 ? '' : 's'}`}
             </span>
             <ArrowUpRight className="ml-auto h-4 w-4" />
           </Button>

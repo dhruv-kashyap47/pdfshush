@@ -276,7 +276,7 @@ export const TOOL_HELP: Record<EditorTool, string> = {
   date: "Click to stamp today's date. It stays selectable and editable.",
   stamp: 'Choose a preset, then click the page to place a bordered stamp.',
   redact: 'Drag a permanent mark over content. Redaction rebuilds the page without it.',
-  ai: 'Describe the change you want. Nothing is written until you review and apply.',
+  ai: 'Describe an edit.',
 };
 
 /** Tool-specific limitations that deserve more than a one-liner. */

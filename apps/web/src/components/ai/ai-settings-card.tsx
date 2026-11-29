@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { Check, ChevronDown, Eye, EyeOff, KeyRound, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, KeyRound, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   AI_PROVIDERS,
@@ -17,7 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { providerUsable } from '@/lib/ai/settings';
 import type { AiMode } from '@/lib/ai/mode';
 import { cn } from '@/lib/utils';
 
@@ -91,10 +90,9 @@ export function AiSettingsCard({
 
   const save = () => {
     onSave(draft);
-    toast.success('AI settings saved', { description: 'Your key stays in this browser.' });
+    toast.success('Saved');
   };
 
-  const ready = providerUsable(draft, providerId);
   // "Saved" should mean "nothing pending", not "the config looks usable".
   const dirty = JSON.stringify(draft) !== JSON.stringify(settings);
 
@@ -111,18 +109,12 @@ export function AiSettingsCard({
           <span className="studio-glyph" aria-hidden>
             <KeyRound className="h-3.5 w-3.5" />
           </span>
-          <div className="min-w-0">
-            <h3 className="studio-settings-title">AI provider</h3>
-            <p className="studio-settings-copy">
-              Use pdfshush AI right away, or bring your own key. Your key never leaves this browser.
-            </p>
-          </div>
+          <h3 className="studio-settings-title">AI provider</h3>
         </div>
       ) : null}
 
       {onModeChange ? (
         <div className="studio-settings-mode">
-          <span className="studio-field-label">How should AI run?</span>
           <div className="studio-mode-cards" role="group" aria-label="AI mode">
             <button
               type="button"
@@ -137,7 +129,6 @@ export function AiSettingsCard({
                 </span>
                 <span className="studio-mode-card-title">Use my own key</span>
               </span>
-              <span className="studio-mode-card-copy">Your key stays in this browser.</span>
             </button>
             <button
               type="button"
@@ -150,30 +141,16 @@ export function AiSettingsCard({
                 mode === 'managed' && 'is-active',
               )}
               data-testid="ai-mode-managed"
-              title={managedAvailable ? undefined : 'Not offered by this deployment'}
+              title={managedAvailable ? 'No key needed. Metered daily.' : 'Not offered by this deployment'}
             >
               <span className="studio-mode-card-head">
                 <span className="studio-mode-card-icon" aria-hidden>
                   <Sparkles className="h-3.5 w-3.5" />
                 </span>
                 <span className="studio-mode-card-title">pdfshush AI</span>
-                {managedAvailable ? <span className="studio-mode-badge">Recommended</span> : null}
-              </span>
-              <span className="studio-mode-card-copy">
-                {managedAvailable ? 'No setup. Metered daily.' : 'Not available here.'}
               </span>
             </button>
           </div>
-        </div>
-      ) : null}
-
-      {mode === 'managed' ? (
-        <div className="studio-settings-managed">
-          <p className="font-medium">pdfshush AI is on</p>
-          <p className="mt-1">
-            No key needed. Requests go through pdfshush and count against the daily allowance. This
-            is the one mode where the text you ask about reaches our server.
-          </p>
         </div>
       ) : null}
 
@@ -273,49 +250,41 @@ export function AiSettingsCard({
                   placeholder="https://api.example.com/v1"
                   onChange={(event) => patchConfig({ baseUrl: event.target.value })}
                 />
-                <p className="text-[0.7rem] text-muted-foreground">
-                  Point at any OpenAI-compatible server (OpenAI, Ollama, LM Studio, vLLM…).
-                </p>
               </div>
             ) : null}
           </div>
 
-          <div className="studio-settings-foot">
-            <p className="studio-settings-note">
-              <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-              {mode === 'managed'
-                ? 'Your key is optional and stays in this browser.'
-                : 'Stored in this browser only; never sent to pdfshush.'}
-            </p>
-            <div className="flex items-center gap-1.5">
-              {onForget ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-8 text-xs"
-                  onClick={onForget}
-                  data-testid="ai-forget-key"
-                >
-                  <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Forget key
-                </Button>
-              ) : null}
-              {/* A disabled save must not keep the primary treatment: at 50% opacity a
-                  saturated green button still reads as the page's main action. */}
-              <Button
-                type="button"
-                variant={dirty ? 'default' : 'secondary'}
-                size="sm"
-                className="h-8"
-                onClick={save}
-                disabled={!dirty}
-                data-testid="ai-save-settings"
-              >
-                {dirty ? null : <Check className="mr-1.5 h-3.5 w-3.5" />}
-                {dirty ? 'Save settings' : ready ? 'Saved' : 'Nothing to save'}
-              </Button>
+          {onForget || dirty ? (
+            <div className="studio-settings-foot">
+              <div className="flex items-center gap-1.5">
+                {onForget ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    aria-label="Forget key"
+                    title="Forget key"
+                    onClick={onForget}
+                    data-testid="ai-forget-key"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                ) : null}
+                {dirty ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-8"
+                    onClick={save}
+                    data-testid="ai-save-settings"
+                  >
+                    Save
+                  </Button>
+                ) : null}
+              </div>
             </div>
-          </div>
+          ) : null}
         </>
       ) : null}
     </div>

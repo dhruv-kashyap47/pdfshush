@@ -117,6 +117,12 @@ interface AiChatProps {
   emptyLead?: string;
   /** Empty-state explanatory sentence; include the document name. */
   emptyCopy?: string;
+  /** Hide the rail heading and live badge when the parent already sets context. */
+  showHead?: boolean;
+  /** Keep "You"/"Assistant" labels available to assistive tech only. */
+  showTurnLabels?: boolean;
+  /** Hide the idle keyboard hint in the composer. */
+  showComposerHint?: boolean;
 }
 
 let nextMessageId = 1;
@@ -192,6 +198,9 @@ export function AiChat({
   hint = 'The assistant proposes; you decide.',
   emptyLead = 'Describe the change you want.',
   emptyCopy,
+  showHead = true,
+  showTurnLabels = true,
+  showComposerHint = true,
 }: AiChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -456,21 +465,23 @@ export function AiChat({
 
   return (
     <section className="studio-chat" aria-label={title}>
-      <header className="studio-chat-head">
-        <div className="min-w-0 flex-1">
-          <p className="studio-chat-title">{title}</p>
-          <p className="studio-chat-hint">{hint}</p>
-        </div>
-        <span
-          className={cn('studio-live', paused ? 'is-paused' : busy ? 'is-busy' : 'is-quiet')}
-          title={paused ? 'Paused at the next step' : busy ? 'The assistant is working' : 'The assistant is idle'}
-          role="status"
-          aria-live="polite"
-        >
-          <span className="studio-live-dot" aria-hidden />
-          {paused ? 'Paused' : busy ? 'Working' : 'Ready'}
-        </span>
-      </header>
+      {showHead ? (
+        <header className="studio-chat-head">
+          <div className="min-w-0 flex-1">
+            <p className="studio-chat-title">{title}</p>
+            <p className="studio-chat-hint">{hint}</p>
+          </div>
+          <span
+            className={cn('studio-live', paused ? 'is-paused' : busy ? 'is-busy' : 'is-quiet')}
+            title={paused ? 'Paused at the next step' : busy ? 'The assistant is working' : 'The assistant is idle'}
+            role="status"
+            aria-live="polite"
+          >
+            <span className="studio-live-dot" aria-hidden />
+            {paused ? 'Paused' : busy ? 'Working' : 'Ready'}
+          </span>
+        </header>
+      ) : null}
 
       <div
         ref={scrollRef}
@@ -486,14 +497,11 @@ export function AiChat({
             <p data-motion-id="welcome:lead" className="studio-empty-lead">
               {emptyLead}
             </p>
-            <p data-motion-id="welcome:copy" className="studio-empty-copy">
-              {emptyCopy ?? (
-                <>
-                  It reads <span className="font-medium text-foreground">{doc.fileName}</span> page
-                  by page. Every proposed change waits for your approval.
-                </>
-              )}
-            </p>
+            {emptyCopy ? (
+              <p data-motion-id="welcome:copy" className="studio-empty-copy">
+                {emptyCopy}
+              </p>
+            ) : null}
             {suggestions?.length ? (
               <div className="mt-4 space-y-px">
                 {suggestions.map((suggestion, index) => (
@@ -520,7 +528,9 @@ export function AiChat({
             data-motion-id={`msg:${message.id}`}
             className={cn('studio-turn', message.role === 'user' ? 'is-user' : 'is-assistant')}
           >
-            <p className="studio-turn-label">{message.role === 'user' ? 'You' : 'Assistant'}</p>
+            <p className={showTurnLabels ? 'studio-turn-label' : 'sr-only'}>
+              {message.role === 'user' ? 'You' : 'Assistant'}
+            </p>
 
             {message.role === 'user' ? (
               <div className="studio-instruction">{message.text}</div>
@@ -647,13 +657,17 @@ export function AiChat({
             className="studio-textarea"
           />
           <div className="studio-composer-bar">
-            <span className="studio-composer-hint">
-              {paused
-                ? 'Paused. Continue when you are ready.'
-                : busy
-                  ? 'Streaming the answer'
-                  : 'Enter to send. Shift + Enter for a new line.'}
-            </span>
+            {paused || busy || showComposerHint ? (
+              <span className="studio-composer-hint">
+                {paused
+                  ? 'Paused. Continue when you are ready.'
+                  : busy
+                    ? 'Streaming the answer'
+                    : 'Enter to send. Shift + Enter for a new line.'}
+              </span>
+            ) : (
+              <span />
+            )}
             {busy ? (
               <div className="flex items-center gap-1.5">
                 <Button

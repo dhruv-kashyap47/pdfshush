@@ -1,4 +1,4 @@
-import { KeyRound, ShieldCheck } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
 import type { AiSettings } from '@pdfshush/ai-provider/browser';
 import { AiSettingsCard } from '@/components/ai/ai-settings-card';
 import type { AiMode } from '@/lib/ai/mode';
@@ -29,20 +29,13 @@ export function AiSetupSection({
 }: AiSetupSectionProps) {
   return (
     <section className="studio-setup" aria-labelledby="studio-setup-title">
-      <div className="studio-setup-intro">
+      <div className="studio-setup-intro is-compact">
         <span className="studio-setup-glyph" aria-hidden>
           <KeyRound className="h-4 w-4" />
         </span>
         <h2 id="studio-setup-title" className="studio-setup-title">
           Connect a model
         </h2>
-        <p className="studio-setup-copy">
-          Use pdfshush AI right away, or bring your own key. Your key stays in this browser.
-        </p>
-        <p className="studio-setup-note">
-          <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-          No account. The file is parsed in this tab.
-        </p>
       </div>
       <div className="studio-setup-form">
         <AiSettingsCard
