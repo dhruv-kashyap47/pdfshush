@@ -191,8 +191,8 @@ npx wrangler secret list
 
 The seven **live** Dodo ids are the `DODO_PRODUCT_*` values in `wrangler.jsonc`,
 with `DODO_ENVIRONMENT=live`. The test ids live in `<repo>/.dev.vars`, which
-overrides `wrangler.jsonc` for a local run; they are documented in
-[`dodo-products.md`](./dodo-products.md).
+overrides `wrangler.jsonc` for a local run; the product-to-id mapping is kept in
+the operator's local `dodo-products.md`, which is not part of this repository.
 
 Wrangler resolves its config at the repository root, so the file it reads is
 `<repo>/.dev.vars`, **not** `apps/edge/.dev.vars` (they were moved; the copy under
