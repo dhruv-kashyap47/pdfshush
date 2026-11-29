@@ -282,6 +282,19 @@ async function main() {
     check('the marked text survives the edit', text.includes(MOCK_MARK_PHRASE), text.trim());
     await page.screenshot({ path: path.join(WORK, 'edit-result.png') }).catch(() => undefined);
 
+    /* The receipt is a finished state. In-app navigation (the wordmark, the
+       breadcrumb, the footer) must work there: the editor's unsaved-changes
+       guard only belongs to the editing surface, whose confirm sheet is not
+       mounted on the receipt. It used to preventDefault every internal link
+       with no dialog to answer, which made the finished page look frozen. */
+    await page.locator('header a[aria-label="pdfshush home"]').click();
+    await page.waitForFunction(
+      () => new URL(window.location.href).pathname === '/',
+      undefined,
+      { timeout: 10_000 },
+    );
+    check('the header wordmark leaves the result receipt', new URL(page.url()).pathname === '/');
+
     /* -------------------------------------------------------- replace text */
     await page.goto(`${BASE}/tools/edit-pdf-with-ai`, { waitUntil: 'networkidle' });
     await page.locator('input[accept*="application/pdf"]').setInputFiles([fixture]);

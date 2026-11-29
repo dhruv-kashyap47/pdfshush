@@ -1047,6 +1047,7 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
     savedDocRef.current = null;
     setSourceDirty(false);
     setUntouchedBlocked(null);
+    setLeaveIntent(null);
     pendingSignatureRef.current = null;
     setSignatureDialogOpen(false);
     setSignerLabel('');
@@ -3209,6 +3210,12 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
     (result: AiPlanApplyResult, pageCount: number) => {
       setAiResult(result);
       setAiResultPages(pageCount);
+      // Applying writes the queued plan into the exported bytes and clears it.
+      // The panel that reports "0 pending changes" unmounts in this same
+      // render (the receipt replaces it), so drop the count here: a leftover
+      // count would keep the editor looking dirty and, with the leave guard,
+      // keep blocking navigation away from the finished result.
+      setAiChangeCount(0);
       void recordRecent({
         toolSlug: 'edit-pdf-with-ai',
         toolName: 'Edit PDF with AI',
@@ -3957,8 +3964,23 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
       redactMarkCount: isRedact ? redactMarks.length : 0,
     }) || sourceDirty;
 
+  const showingResult =
+    editState.status === 'done' ||
+    redactState.status === 'done' ||
+    organizeState.status === 'done' ||
+    aiResult !== null;
+
   const leaveDirtyRef = useRef(false);
-  leaveDirtyRef.current = dirty || aiChangeCount > 0;
+  /**
+   * A finished result replaces the editor with the export receipt. Nothing is
+   * pending there — the changes were written into the bytes on screen — so the
+   * leave guard must stand down. It used to stay armed (a reordered page still
+   * reads as dirty, and an applied AI plan could leave its count behind), and
+   * because the receipt path never renders the confirm sheet, every in-app link
+   * — the wordmark included — was preventDefault-ed with no dialog to answer:
+   * the page simply stopped navigating.
+   */
+  leaveDirtyRef.current = !showingResult && (dirty || aiChangeCount > 0);
   /**
    * S-06: the data-router blocker covers browser Back/Forward. The existing
    * document click interceptor covers in-app links because it can prevent the
@@ -3976,10 +3998,22 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
   });
 
   useEffect(() => {
-    if (blocker.state === 'blocked') {
-      setLeaveIntent({ history: true });
+    if (blocker.state !== 'blocked') return;
+    if (showingResult) {
+      // The receipt replaced the editor, so the confirm sheet that answers this
+      // block is not rendered. Release the history entry instead of stranding
+      // Back/Forward behind an invisible prompt.
+      blocker.reset();
+      return;
     }
-  }, [blocker.state]);
+    setLeaveIntent({ history: true });
+  }, [blocker.state, showingResult]);
+
+  // An intent captured just before the result landed can never be answered on
+  // the receipt (the sheet lives in the editor tree). Drop it with the surface.
+  useEffect(() => {
+    if (showingResult) setLeaveIntent(null);
+  }, [showingResult]);
 
   useEffect(() => {
     if (stage !== 'editing') allowHistoryLeave.current = false;
@@ -4069,7 +4103,7 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
 
 
   useEffect(() => {
-    if (stage !== 'editing' || !info) return;
+    if (stage !== 'editing' || !info || showingResult) return;
     const onClick = (event: MouseEvent) => {
       if (!leaveDirtyRef.current) return;
       if (event.defaultPrevented || event.button !== 0) return;
@@ -4089,15 +4123,9 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
-  }, [stage, info]);
+  }, [stage, info, showingResult]);
 
   /* -------------------------------------------------------------- views */
-
-  const showingResult =
-    editState.status === 'done' ||
-    redactState.status === 'done' ||
-    organizeState.status === 'done' ||
-    aiResult !== null;
 
   // Opening the Pages workspace from any entry point (route, mode tab or a
   // restored draft) needs the rail: page reorder, duplicate and delete live
