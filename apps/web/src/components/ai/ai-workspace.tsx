@@ -620,6 +620,7 @@ export function AiWorkspace({ variant, autoPrompt }: AiWorkspaceProps) {
                   doc={doc}
                   settings={settings}
                   mode={effectiveMode}
+                  feature={variant}
                   skill={editor?.skill}
                   activePage={activePage}
                   onShowPage={setActivePage}

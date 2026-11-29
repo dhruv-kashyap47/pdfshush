@@ -69,10 +69,14 @@ export interface ManagedHandlers {
   onUsage?(usage: AgentTokenUsage): void;
 }
 
+export type ManagedFeature = 'chat' | 'summarize' | 'edit' | 'redact';
+
 export interface ManagedRequestBody {
   system: string;
   messages: AgentMessage[];
   tools: AgentToolDef[];
+  /** Which managed surface is asking; lets the server pick the model chain. */
+  feature?: ManagedFeature;
 }
 
 function dispatchFrame(frame: string, handlers: ManagedHandlers): void {
@@ -131,12 +135,23 @@ export async function streamManaged(
   body: ManagedRequestBody,
   handlers: ManagedHandlers,
   signal?: AbortSignal,
+  sessionId: string = crypto.randomUUID(),
 ): Promise<void> {
   const response = await fetch(ENDPOINT, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...csrfHeader() },
+    headers: {
+      'content-type': 'application/json',
+      // OpenCode Go requires a stable conversation id on every request.
+      'x-opencode-session': sessionId,
+      ...csrfHeader(),
+    },
     credentials: 'same-origin',
-    body: JSON.stringify({ system: body.system, messages: body.messages, tools: body.tools }),
+    body: JSON.stringify({
+      system: body.system,
+      messages: body.messages,
+      tools: body.tools,
+      ...(body.feature ? { feature: body.feature } : {}),
+    }),
     ...(signal ? { signal } : {}),
   });
 
@@ -182,7 +197,10 @@ export async function streamManaged(
 }
 
 /** The agent transport that proxies every turn through the managed endpoint. */
-export function createManagedTransport(): AgentTransport {
+export function createManagedTransport(options: { feature?: ManagedFeature } = {}): AgentTransport {
+  // One stable id per chat; every turn in this conversation reuses it so
+  // OpenCode can keep routing and prompt caching consistent.
+  const sessionId = crypto.randomUUID();
   return {
     stream(request: AgentStreamRequest, cb: AgentStreamCallbacks): AgentStreamHandle {
       const controller = new AbortController();
@@ -190,7 +208,12 @@ export function createManagedTransport(): AgentTransport {
       cb.onPhase?.({ kind: 'requesting' });
 
       streamManaged(
-        { system: request.system, messages: request.messages, tools: request.tools },
+        {
+          system: request.system,
+          messages: request.messages,
+          tools: request.tools,
+          ...(options.feature ? { feature: options.feature } : {}),
+        },
         {
           onDelta(text) {
             if (!announced) {
@@ -205,6 +228,7 @@ export function createManagedTransport(): AgentTransport {
           onUsage: (usage) => cb.onUsage?.(usage),
         },
         controller.signal,
+        sessionId,
       )
         .then(() => cb.onDone())
         .catch((error: unknown) => {

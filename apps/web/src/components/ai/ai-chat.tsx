@@ -34,7 +34,7 @@ import { Button } from '@/components/ui/button';
 import { createPdfSkill } from '@/lib/ai/pdf-skill';
 import type { AiDocument } from '@/lib/ai/pdf-session';
 import { createByokTransport } from '@/lib/ai/transport';
-import { createManagedTransport } from '@/lib/ai/managed';
+import { createManagedTransport, type ManagedFeature } from '@/lib/ai/managed';
 import type { AiMode } from '@/lib/ai/mode';
 import { citedPages, splitCitations } from '@/lib/ai/citations';
 import { useMotionScope } from '@/hooks/use-motion';
@@ -91,6 +91,8 @@ interface AiChatProps {
   settings: AiSettings;
   /** BYOK (key in this tab) or managed (pdfshush trial); affects only the transport. */
   mode?: AiMode;
+  /** Which managed model chain this surface should use (chat vs tool-heavy). */
+  feature?: ManagedFeature;
   /** Override the skill. Defaults to the read-only PDF skill (chat / summarize). */
   skill?: AgentSkill | undefined;
   /** Active page in the document pane, used to highlight matching citations. */
@@ -169,6 +171,7 @@ export function AiChat({
   doc,
   settings,
   mode = 'byok',
+  feature,
   skill,
   activePage,
   onShowPage,
@@ -208,8 +211,10 @@ export function AiChat({
 
   const transport = useMemo(
     () =>
-      mode === 'managed' ? createManagedTransport() : createByokTransport(() => settingsRef.current),
-    [mode],
+      mode === 'managed'
+        ? createManagedTransport({ ...(feature ? { feature } : {}) })
+        : createByokTransport(() => settingsRef.current),
+    [mode, feature],
   );
 
   const loop = useMemo(() => {

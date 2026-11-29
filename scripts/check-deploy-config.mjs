@@ -99,9 +99,12 @@ if (signSwitch === 'on') {
   note('Sign & Route is off: no R2, queue or email binding is required.');
 }
 
-const model = /"AI_MANAGED_MODEL"\s*:\s*"([^"]*)"/.exec(wrangler)?.[1];
-if (!model) {
-  note('AI_MANAGED_MODEL is empty; managed AI stays off (BYOK still works).');
+const chatModel = /"AI_MANAGED_CHAT_MODEL"\s*:\s*"([^"]*)"/.exec(wrangler)?.[1];
+const toolsModel = /"AI_MANAGED_TOOLS_MODEL"\s*:\s*"([^"]*)"/.exec(wrangler)?.[1];
+if (!chatModel || !toolsModel) {
+  note(
+    'AI_MANAGED_CHAT_MODEL or AI_MANAGED_TOOLS_MODEL is missing; managed AI stays off (BYOK still works).',
+  );
 }
 
 const anonCap = /"AI_ANON_GLOBAL_PER_DAY"\s*:\s*"(\d+)"/.exec(wrangler)?.[1];
@@ -109,10 +112,12 @@ const proCap = /"AI_PRO_GLOBAL_PER_DAY"\s*:\s*"(\d+)"/.exec(wrangler)?.[1];
 if (anonCap && proCap) {
   const total = Number(anonCap) + Number(proCap);
   if (total >= 1_000) {
-    note(`Deployment AI caps sum to ${total}/day; at 1,000+ you must be on $10+ OpenRouter credit.`);
+    note(
+      `Deployment AI caps sum to ${total}/day; at 1,000+ the OpenRouter fallback needs $10+ of credit.`,
+    );
   } else if (total >= 50) {
     note(
-      `Deployment AI caps sum to ${total}/day. OpenRouter's sub-$10 free quota is 50/day; keep the total below it.`,
+      `Deployment AI caps sum to ${total}/day. OpenRouter's sub-$10 free quota is 50/day; keep the fallback total below it.`,
     );
   }
 }

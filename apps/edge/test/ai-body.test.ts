@@ -19,7 +19,6 @@ beforeEach(() => {
   db = new TestD1();
   env = testEnv(db, {
     AI_MANAGED_API_KEY: 'managed_test_key',
-    AI_MANAGED_MODEL: 'openrouter/free',
   });
 });
 

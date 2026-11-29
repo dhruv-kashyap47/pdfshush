@@ -41,7 +41,7 @@ export const managedAsk: AiAsk = async (system, user, signal) => {
   let content = '';
   try {
     await streamManaged(
-      { system, messages: [{ role: 'user', text: user }], tools: [] },
+      { system, messages: [{ role: 'user', text: user }], tools: [], feature: 'redact' },
       { onDelta: (text) => { content += text; } },
       signal,
     );

@@ -396,6 +396,7 @@ export function EditorAiPanel({
               doc={doc}
               settings={settings}
               mode={effectiveMode}
+              feature="edit"
               skill={aiSkill}
               activePage={currentPage + 1}
               onShowPage={(page) => onShowPage(page - 1)}

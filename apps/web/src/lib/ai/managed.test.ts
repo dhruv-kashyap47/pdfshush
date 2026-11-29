@@ -31,4 +31,36 @@ describe('managed AI stream', () => {
     ).rejects.toThrow('provider said no');
     expect(cancelled).toBe(true);
   });
+
+  it('sends the stable OpenCode session id and the feature', async () => {
+    let headers: Record<string, string> = {};
+    let body: Record<string, unknown> = {};
+
+    vi.stubGlobal('document', { cookie: '' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        headers = init?.headers as Record<string, string>;
+        body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.close();
+            },
+          }),
+          { status: 200 },
+        );
+      }),
+    );
+
+    await streamManaged(
+      { system: '', messages: [], tools: [], feature: 'edit' },
+      {},
+      undefined,
+      'ses_test_1234',
+    );
+
+    expect(headers['x-opencode-session']).toBe('ses_test_1234');
+    expect(body.feature).toBe('edit');
+  });
 });

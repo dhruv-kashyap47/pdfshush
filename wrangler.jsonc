@@ -17,7 +17,8 @@
  *
  *   npx wrangler secret put GOOGLE_CLIENT_ID
  *   npx wrangler secret put GOOGLE_CLIENT_SECRET
- *   npx wrangler secret put AI_MANAGED_API_KEY      # optional, managed AI
+ *   npx wrangler secret put AI_MANAGED_API_KEY            # optional, managed AI (OpenCode)
+ *   npx wrangler secret put AI_MANAGED_FALLBACK_API_KEY   # optional, OpenRouter fallback
  *   npx wrangler secret put DODO_API_KEY            # optional, billing
  *   npx wrangler secret put DODO_WEBHOOK_SECRET     # optional, billing
  *
@@ -119,24 +120,26 @@
     "GOOGLE_REDIRECT_URI": "https://pdfshush.com/api/auth/callback",
     "SESSION_COOKIE_SECURE": "true",
 
-    // Managed AI stays OFF until both a model (here) and a key (secret) exist.
-    // To turn it on:
+    // Managed AI stays OFF until an OpenCode key (secret) exists.
     //
-    //   npx wrangler secret put AI_MANAGED_API_KEY   # sk-or-v1-...
+    //   npx wrangler secret put AI_MANAGED_API_KEY            # oc_sk_...
+    //   npx wrangler secret put AI_MANAGED_FALLBACK_API_KEY   # sk-or-v1-...
     //
-    // `openrouter/free` is OpenRouter's own free-model router: it selects an
-    // available free model per request, so the site keeps working when one free
-    // model is retired. IMPORTANT: buy 10 credits on OpenRouter once. Below 10
-    // credits its free-model limit is 50 requests/day *for the whole account*;
-    // at 10+ it is 1,000/day. The Worker budgets 700 anonymous + 200 Pro out of
-    // that; while the account is under 10 credits, lower the global caps in
-    // `apps/edge/src/ai/budget.ts` to about 30 + 10.
-    "AI_MANAGED_PROVIDER": "openrouter",
-    "AI_MANAGED_MODEL": "openrouter/free",
+    // Chat/summarize use OpenCode Go's Beam Free. Edit and redact depend on
+    // tool calling, so they use the paid DeepSeek V4.1 Flash. Each feature then
+    // tries the OpenCode free route and OpenRouter's free router. The free
+    // route is documented as OpenCode-client-only and may answer 403 from a
+    // Worker; the fallback exists for exactly that case.
+    "AI_MANAGED_CHAT_MODEL": "beam-free",
+    "AI_MANAGED_TOOLS_MODEL": "deepseek-v4.1-flash",
+    "AI_MANAGED_FREE_CHAT_MODEL": "beam-free",
+    "AI_MANAGED_FREE_TOOLS_MODEL": "deepseek-v4.1-flash-free",
+    "AI_MANAGED_FALLBACK_MODEL": "openrouter/free",
     "AI_MANAGED_MAX_OUTPUT_TOKENS": "4096",
-    // Sub-$10 OpenRouter account: 50 free-model requests/day for the whole
-    // account. These two sum to 40, leaving headroom for retries. At $10+ the
-    // quota becomes 1,000/day; raise them to 700 and 200 together.
+    // Deployment-wide daily ceilings. OpenRouter's free fallback is the only
+    // leg limited by request count: 50/day below $10 of credit, 1,000/day at
+    // $10+. These two sum to 40, leaving headroom for retries. Raise them to
+    // 700 and 200 together after buying the credit.
     "AI_ANON_GLOBAL_PER_DAY": "30",
     "AI_PRO_GLOBAL_PER_DAY": "10",
 

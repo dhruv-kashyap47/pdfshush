@@ -19,7 +19,7 @@ import type { Context } from 'hono';
 import { getCookie } from 'hono/cookie';
 import type { AppEnv } from '../app-env.js';
 import { redactSecrets, streamForProvider } from '@pdfshush/ai-provider';
-import { managedAiConfig } from '../ai/config.js';
+import { managedAiConfig, type ManagedAiFeature } from '../ai/config.js';
 import { aiGlobalCaps, spendAiMessage, type Plan } from '../ai/budget.js';
 import { dodoConfig } from '../billing/dodo.js';
 import { D1AuthStore, type Account } from '../db/auth-store.js';
@@ -58,6 +58,8 @@ interface ChatBody {
   system: string;
   messages: Record<string, unknown>[];
   tools: Record<string, unknown>[];
+  /** Which managed surface is asking; absent means infer from the tools. */
+  feature?: ManagedAiFeature;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -141,6 +143,17 @@ function textualLength(message: Record<string, unknown>): number {
 function parseBody(value: unknown): { ok: true; body: ChatBody } | { ok: false; message: string } {
   if (!isRecord(value)) return { ok: false, message: 'The request body must be an object.' };
 
+  const feature = value.feature;
+  if (
+    feature !== undefined &&
+    feature !== 'chat' &&
+    feature !== 'summarize' &&
+    feature !== 'edit' &&
+    feature !== 'redact'
+  ) {
+    return { ok: false, message: 'feature must be chat, summarize, edit or redact.' };
+  }
+
   if (typeof value.system !== 'string' || value.system.length > MAX_SYSTEM_CHARS) {
     return { ok: false, message: `system must be a string of at most ${MAX_SYSTEM_CHARS} characters.` };
   }
@@ -187,7 +200,10 @@ function parseBody(value: unknown): { ok: true; body: ChatBody } | { ok: false; 
     return { ok: false, message: 'That document is too large for the AI panel. Try fewer pages.' };
   }
 
-  return { ok: true, body: { system: value.system, messages, tools } };
+  return {
+    ok: true,
+    body: { system: value.system, messages, tools, ...(feature ? { feature } : {}) },
+  };
 }
 
 /**
@@ -251,6 +267,21 @@ aiRoutes.post('/api/ai/chat', async (c) => {
   const parsed = parseBody(payload);
   if (!parsed.ok) return fail(c, 400, 'validation', parsed.message);
 
+  // Chat/summarize run on Beam Free; edit/redact need tool calling, so they use
+  // the DeepSeek chain. Older clients omit `feature`; the tools themselves are
+  // the safe fallback signal because the edit and redact surfaces always send
+  // at least one tool.
+  const feature: ManagedAiFeature =
+    parsed.body.feature ?? (parsed.body.tools.length > 0 ? 'edit' : 'chat');
+  const targets = feature === 'edit' || feature === 'redact' ? config.tools : config.chat;
+
+  // OpenCode Go requires a stable conversation id. The browser owns it; a
+  // missing or malformed header still gets a valid one for this request.
+  const requestedSession = (c.req.header('x-opencode-session') ?? '').trim();
+  const sessionId = /^[A-Za-z0-9._-]{8,128}$/.test(requestedSession)
+    ? requestedSession
+    : crypto.randomUUID();
+
   const { subject, plan, accountId } = await subjectFor(c);
   const spend = await spendAiMessage(c.env.DB, {
     subject,
@@ -274,41 +305,85 @@ aiRoutes.post('/api/ai/chat', async (c) => {
         controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
       };
 
+      let started = false;
+      let lastError: unknown;
+
       try {
-        send('meta', {
-          provider: config.provider,
-          model: config.model,
-          remainingTokens: null,
-          remainingMessages: spend.remaining ?? null,
-          usedCredit: spend.usedCredit === true,
-        });
+        for (const target of targets) {
+          try {
+            send('meta', {
+              provider: target.provider,
+              model: target.model,
+              label: target.label,
+              feature,
+              remainingTokens: null,
+              remainingMessages: spend.remaining ?? null,
+              usedCredit: spend.usedCredit === true,
+            });
 
-        await streamForProvider(
-          config.provider,
-          { apiKey: config.apiKey, model: config.model },
-          parsed.body.system,
-          parsed.body.messages as unknown as Parameters<typeof streamForProvider>[3],
-          parsed.body.tools as unknown as Parameters<typeof streamForProvider>[4],
-          config.maxOutputTokens,
-          {
-            signal: abort.signal,
-            onDelta: (text) => send('delta', { text }),
-            onReasoningDelta: (text) => send('reasoning', { text }),
-            onToolCall: (call) => send('tool', { id: call.id, name: call.name, input: call.input }),
-            onStopReason: (reason) => send('stop', { reason }),
-            onUsage: (usage) => send('usage', usage),
-          },
-        );
+            await streamForProvider(
+              target.provider,
+              { apiKey: target.apiKey, model: target.model, baseUrl: target.baseUrl },
+              parsed.body.system,
+              parsed.body.messages as unknown as Parameters<typeof streamForProvider>[3],
+              parsed.body.tools as unknown as Parameters<typeof streamForProvider>[4],
+              config.maxOutputTokens,
+              {
+                signal: abort.signal,
+                sessionId,
+                onDelta: (text) => {
+                  started = true;
+                  send('delta', { text });
+                },
+                onReasoningDelta: (text) => {
+                  started = true;
+                  send('reasoning', { text });
+                },
+                onToolCall: (call) => {
+                  started = true;
+                  send('tool', { id: call.id, name: call.name, input: call.input });
+                },
+                onStopReason: (reason) => {
+                  started = true;
+                  send('stop', { reason });
+                },
+                onUsage: (usage) => send('usage', usage),
+              },
+            );
 
-        send('done', {});
+            send('done', {});
+            return;
+          } catch (error) {
+            lastError = error;
+            const raw = error instanceof Error ? error.message : String(error);
+            console.warn('managed ai attempt failed', {
+              target: target.label,
+              model: target.model,
+              feature,
+              name: error instanceof Error ? error.name : typeof error,
+              shape: errorShape(raw),
+              detailChars: raw.length,
+            });
+            // Output already reached the client, or the visitor left: a retry
+            // would either duplicate the answer or waste another provider call.
+            if (started || abort.signal.aborted) throw error;
+          }
+        }
+
+        throw lastError instanceof Error
+          ? lastError
+          : new Error('Every managed AI provider failed.');
       } catch (error) {
         const raw = error instanceof Error ? error.message : 'The AI request failed.';
         // The caller gets the detailed, key-redacted message: it is their own
         // request being quoted back. The log gets the shape only.
-        const message = redactSecrets(raw, config.apiKey);
+        let message = raw;
+        for (const secret of new Set(targets.map((target) => target.apiKey))) {
+          message = redactSecrets(message, secret);
+        }
         console.warn('managed ai stream failed', {
-          provider: config.provider,
-          model: config.model,
+          feature,
+          attempts: targets.map((target) => target.label),
           name: error instanceof Error ? error.name : typeof error,
           shape: errorShape(raw),
           detailChars: raw.length,

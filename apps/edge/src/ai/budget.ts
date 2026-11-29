@@ -10,11 +10,13 @@
  *   - the subject's own allowance (a visitor, or an account);
  *   - a deployment-wide daily budget, split between anonymous and Pro traffic.
  *
- * The second one is not paranoia. OpenRouter rate-limits free models per
- * *account*: 50 requests/day below 10 credits, 1,000/day at or above. Without a
- * global gate, the trial would spend the whole day's capacity in an hour and
- * every later visitor — including paying ones — would get a 429. The split
- * reserves capacity for Pro so the paying tier cannot be starved by the trial.
+ * The second one is not paranoia. The OpenRouter fallback rate-limits free
+ * models per *account*: 50 requests/day below 10 credits, 1,000/day at or
+ * above. The OpenCode Go leg is limited by the Go plan's usage allowance
+ * instead. Without a global gate, the trial would spend the whole day's
+ * capacity in an hour and every later visitor — including paying ones — would
+ * get a 429. The split reserves capacity for Pro so the paying tier cannot be
+ * starved by the trial.
  */
 
 import type { D1Database } from '../env.js';
@@ -29,10 +31,12 @@ export const AI_LIMITS = {
   proPerMonth: 500,
   proPerDay: 60,
   /**
-   * Defaults assume a $10+ OpenRouter account (1,000 free-model requests/day).
-   * Below $10 the account has 50/day, so set `AI_ANON_GLOBAL_PER_DAY` and
-   * `AI_PRO_GLOBAL_PER_DAY` to 30 and 10 in `wrangler.jsonc` until the credit
-   * is bought. The two deployment caps must always sum to less than the quota.
+   * Defaults assume a $10+ OpenRouter fallback account (1,000 free-model
+   * requests/day). Below $10 the account has 50/day, so set
+   * `AI_ANON_GLOBAL_PER_DAY` and `AI_PRO_GLOBAL_PER_DAY` to 30 and 10 in
+   * `wrangler.jsonc` until the credit is bought. The two deployment caps must
+   * always sum to less than the fallback quota; the Go leg has its own plan
+   * allowance.
    */
   anonymousGlobalPerDay: 700,
   proGlobalPerDay: 200,

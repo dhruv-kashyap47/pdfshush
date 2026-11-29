@@ -100,16 +100,26 @@ export interface Env {
   SESSION_COOKIE_SECURE?: string;
 
   /**
-   * Managed AI. Off unless a key *and* a model resolve, so a deploy with neither
-   * behaves exactly like the pre-AI shape.
+   * Managed AI. Off unless an OpenCode key resolves. Chat/summarize use the
+   * free Beam model; edit/redact use DeepSeek because they must call tools.
+   * The OpenCode free route and OpenRouter are optional ordered fallbacks.
    */
   AI_MANAGED_API_KEY?: string;
-  AI_MANAGED_MODEL?: string;
-  AI_MANAGED_PROVIDER?: string;
+  AI_MANAGED_CHAT_MODEL?: string;
+  AI_MANAGED_TOOLS_MODEL?: string;
+  AI_MANAGED_FREE_CHAT_MODEL?: string;
+  AI_MANAGED_FREE_TOOLS_MODEL?: string;
+  AI_MANAGED_FALLBACK_API_KEY?: string;
+  AI_MANAGED_FALLBACK_MODEL?: string;
+  AI_MANAGED_GO_BASE_URL?: string;
+  AI_MANAGED_FREE_BASE_URL?: string;
+  AI_MANAGED_FALLBACK_BASE_URL?: string;
   AI_MANAGED_MAX_OUTPUT_TOKENS?: string;
   /**
-   * Deployment-wide daily ceilings. They must stay below OpenRouter's free-model
-   * quota for the whole account: 50/day below $10 of credit, 1,000/day at $10+.
+   * Deployment-wide daily ceilings. The OpenRouter fallback is the only leg
+   * limited by request count (50/day below $10 of credit, 1,000/day at $10+),
+   * so keep these below that quota. The Go leg is limited by the Go plan's
+   * usage allowance instead.
    */
   AI_ANON_GLOBAL_PER_DAY?: string;
   AI_PRO_GLOBAL_PER_DAY?: string;
