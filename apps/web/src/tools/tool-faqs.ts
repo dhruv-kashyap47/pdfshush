@@ -1367,32 +1367,42 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
     {
       question: 'How do I make a scanned PDF searchable?',
       answer:
-        'Add the scan, choose a quality preset, then run OCR. The tool adds an invisible text layer over the original page, so searching and copy-paste work.',
+        'Add the scan, choose the language the document is written in, then run OCR. The tool adds an invisible text layer over the original page, so searching and copy-paste work without changing how the page looks. Open the result and select text as usual, or run it through PDF to Text to get a .txt file with reading order and page breaks.',
+    },
+    {
+      question: 'Can I OCR a PDF without uploading it to a server?',
+      answer:
+        'Yes. Recognition runs in this browser tab with a local WebAssembly model, and the only network request is a one-time download of the language model from this site. The PDF never leaves your device, and because the model is cached, later runs work with the network switched off.',
+    },
+    {
+      question: 'Which languages can OCR read?',
+      answer:
+        'Twelve: English, German, French, Spanish, Italian, Portuguese, Dutch, Polish, Turkish, Czech, Russian and Ukrainian. That covers Latin, accented Latin and Cyrillic. Right-to-left scripts such as Arabic and Hebrew, and CJK scripts, are not supported yet; they need different models and a different text-layer encoding.',
+    },
+    {
+      question: 'Can OCR read a sideways, upside-down or crooked scan?',
+      answer:
+        'Yes. A page that reads badly on the first pass is retried at the other quarter turns and the best reading wins, and skew is measured and corrected before recognition. That fixes a duplex scan that came out upside down or a phone capture a few degrees off level; the result says when a page had to be turned.',
+    },
+    {
+      question: 'Does OCR work on a phone photo or on a phone?',
+      answer:
+        'Usually, yes. Uneven lighting from a lamp or a window is flattened before recognition, which is what makes a phone photo usable. The tool also runs in a mobile browser with no app, so you can photograph a document, save it as a PDF and OCR it on an iPhone or Android phone, though a long document is faster on a computer.',
     },
     {
       question: 'Does OCR change how the page looks?',
       answer:
-        'No. The visible page is kept and the recognized text is placed underneath it. The document still looks like your scan.',
-    },
-    {
-      question: 'Which languages are supported?',
-      answer:
-        'English only in the browser build. The first run downloads about 15 MB of recognizer and language data once, and it works offline afterwards.',
+        'No. The original page is copied and the recognised text is placed invisibly over it, so the scan keeps its exact appearance, compression and annotations. Because the page is not re-encoded, the searchable file is often no larger than the original.',
     },
     {
       question: 'How accurate is the recognition?',
       answer:
-        'Accuracy depends on scan quality and is probabilistic. Clean, straight, high-contrast text works best; always check names, numbers and dates in the output.',
+        'Accuracy depends on scan quality and is probabilistic. Clean, straight, high-contrast text works best; always check names, numbers and dates in the output, and retry at the Sharp preset when small print is misread.',
     },
     {
       question: 'What is the page limit for OCR?',
       answer:
-        'Up to 100 pages per run. Pages that already have a real text layer are copied untouched, so re-running OCR does not degrade them.',
-    },
-    {
-      question: 'Are my scans uploaded?',
-      answer:
-        'No. Recognition runs in this browser tab with a local WebAssembly model. Your scan never leaves the device.',
+        'Up to 100 pages per run. Pages that already have a real text layer are copied untouched, so re-running OCR does not degrade them and only the pages that need recognition are processed.',
     },
   ],
 
@@ -1410,7 +1420,7 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
     {
       question: 'Will the PDF text be selectable?',
       answer:
-        'Not by default. The raster path captures each page as an image so the layout matches Word; turn on the OCR option to add a searchable layer. OCR is English-only and probabilistic.',
+        'Not by default. The raster path captures each page as an image so the layout matches Word; turn on the OCR option to add a searchable layer. OCR is probabilistic, and its accuracy depends on the scan.',
     },
     {
       question: 'Why might a page break differ from Word?',

@@ -54,10 +54,23 @@ configurePdfjsRuntime({
 // text-edit job actually needs it, never at worker startup.
 configurePdfiumRuntime({ wasmUrl: pdfiumWasmUrl });
 
-// OCR is lazy on purpose: the engine script and its ~15 MB of core + language
-// data are fetched only when a scanned page actually needs recognition, never
-// when this worker starts.
-configureOcrRuntime({ createEngine: createTesseractOcrEngine });
+// OCR is lazy on purpose: the engine script, its core and the language data are
+// fetched only when a scanned page actually needs recognition, never when this
+// worker starts. The Unicode text-layer face is lazier still: it is only
+// fetched when a page contains a character a standard PDF font cannot write,
+// so English documents never download it.
+const unicodeFontUrl = new URL(`${import.meta.env.BASE_URL}fonts/DejaVuSans.ttf`, assetsBase).toString();
+let unicodeFontBytes: Promise<Uint8Array | null> | null = null;
+const loadUnicodeFont = (): Promise<Uint8Array | null> => {
+  unicodeFontBytes ??= fetch(unicodeFontUrl)
+    .then(async (response) =>
+      response.ok ? new Uint8Array(await response.arrayBuffer()) : null,
+    )
+    .catch(() => null);
+  return unicodeFontBytes;
+};
+
+configureOcrRuntime({ createEngine: createTesseractOcrEngine, loadUnicodeFont });
 
 interface JobRequest {
   type: 'job';

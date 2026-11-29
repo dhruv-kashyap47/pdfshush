@@ -11,7 +11,8 @@
     ".": "./src/index.ts",
     "./node": "./src/node.ts",
     "./workflow": "./src/workflow.ts",
-    "./limits": "./src/limits.ts"
+    "./limits": "./src/limits.ts",
+    "./ocr/languages": "./src/ocr/languages.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -27,6 +28,7 @@
   },
   "devDependencies": {
     "@napi-rs/canvas": "1.0.10",
+    "dejavu-fonts-ttf": "^2.37.3",
     "typescript": "~5.9.3",
     "vitest": "^5.0.3"
   }

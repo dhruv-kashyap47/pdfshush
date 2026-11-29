@@ -1,0 +1,8 @@
+# Generated benchmark output. Rebuild with `node tests/ocr/eval.mjs --refresh`.
+corpus/
+tessdata/
+.cache/
+
+# Runs are reproducible from the corpus; keep the numbers in
+# docs/OCR-UPGRADE.md rather than committing every sweep.
+results/

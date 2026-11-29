@@ -13,36 +13,45 @@
  * preservation and verification — is testable in Node.
  */
 
-import { StandardFonts, type PDFFont } from '@cantoo/pdf-lib';
 import type { PDFPageProxy } from 'pdfjs-dist';
 import { createProgressReporter, type JobContext } from '../job.js';
 import { OCR_LIMITS } from '../limits.js';
 import { loadPdfDocument } from '../ops/pages.js';
 import { loadPdfForRender } from '../render/pdfjsRuntime.js';
-import { renderPageToImage } from '../render/renderPage.js';
+import { renderPageToCanvas } from '../render/renderPage.js';
 import { verifyExportArtifact } from '../textedit/exportVerify.js';
 import { drawOcrTextLayer } from './draw.js';
 import {
   buildOcrPlacements,
+  ocrPageNeedsUnicode,
   sanitizeOcrText,
+  sanitizeOcrTextForCoverage,
   summarizeOcrPage,
   type OcrBlockSummary,
 } from './layout.js';
 import { pageHasTextLayer } from './ocr.js';
+import { recognizeOriented } from './orientation.js';
+import { preprocessForOcr, type OcrPreprocessProfile, type OcrPreprocessTransform } from './preprocess.js';
 import { createOcrEngine } from './runtime.js';
-import type { OcrEngine, OcrEngineFactory, OcrPage } from './types.js';
+import { ensureOcrTextFont, type OcrTextFont } from './textfont.js';
+import type { OcrEngine, OcrEngineFactory, OcrImageData, OcrPage } from './types.js';
 
 export interface OcrTextLayerOptions {
   /** Zero-based pages. Empty or missing means every page. */
   pageIndexes?: number[];
   /** Render width for recognition; 1200..4000. */
   targetWidthPx?: number;
+  /** Accepted for compatibility; the visible page is no longer re-encoded. */
   quality?: number;
-  /** Test seam: `renderPageToImage` needs a canvas in production. */
-   renderPage?: (
+  /** Tesseract language code; defaults to English. */
+  language?: string;
+  /** Preprocessing profile; 'auto' is right for scans and photographs. */
+  profile?: OcrPreprocessProfile;
+  /** Test seam: `renderPageToCanvas` needs a canvas in production. */
+  renderPage?: (
     page: PDFPageProxy,
-    options: { targetWidthPx: number; format: 'jpeg'; quality: number },
-  ) => Promise<{ data: ArrayBuffer | Uint8Array; width: number; height: number }>;
+    options: { targetWidthPx: number },
+  ) => Promise<{ data: Uint8ClampedArray | Uint8Array; width: number; height: number }>;
   /** Test seam: the worker supplies Tesseract. */
   engineFactory?: OcrEngineFactory;
 }
@@ -92,12 +101,12 @@ function requestedIndexes(values: number[] | undefined, pageCount: number): numb
   return raw.sort((a, b) => a - b);
 }
 
-function meanConfidence(page: OcrPage): number {
+function meanConfidence(page: OcrPage, filter: (text: string) => string = sanitizeOcrText): number {
   let sum = 0;
   let count = 0;
   for (const line of page.lines) {
     for (const word of line.words) {
-      if (sanitizeOcrText(word.text).length === 0) continue;
+      if (filter(word.text).length === 0) continue;
       sum += word.confidence;
       count += 1;
     }
@@ -116,14 +125,16 @@ export async function addOcrTextLayer(
     OCR_LIMITS.minWidthPx,
     OCR_LIMITS.maxWidthPx,
   );
-  const quality = Math.min(1, Math.max(0.3, options.quality ?? 0.9));
+  const language = options.language ?? 'eng';
+  const profile: OcrPreprocessProfile = options.profile ?? 'auto';
   const passwordOptions = password !== undefined ? { password } : {};
 
   const rendered = await loadPdfForRender(data, passwordOptions);
   const out = await loadPdfDocument(data, passwordOptions);
   const progress = createProgressReporter(ctx);
   let engine: OcrEngine | undefined;
-  let font: PDFFont | undefined;
+  let asciiFont: OcrTextFont | undefined;
+  let unicodeFont: OcrTextFont | undefined;
 
   const ocrPages: number[] = [];
   const skippedPages: number[] = [];
@@ -159,7 +170,20 @@ export async function addOcrTextLayer(
     }
 
     const recognize = options.engineFactory ?? createOcrEngine;
-    const renderPage = options.renderPage ?? renderPageToImage;
+    const renderPixels =
+      options.renderPage ??
+      (async (page: PDFPageProxy, renderOptions: { targetWidthPx: number }) => {
+        const rendered = await renderPageToCanvas(page, {
+          targetWidthPx: renderOptions.targetWidthPx,
+          format: 'png',
+        });
+        try {
+          const pixels = rendered.context.getImageData(0, 0, rendered.width, rendered.height);
+          return { data: pixels.data, width: rendered.width, height: rendered.height };
+        } finally {
+          rendered.canvas.release?.();
+        }
+      });
 
     for (const [position, pageIndex] of requested.entries()) {
       ctx.throwIfAborted();
@@ -185,30 +209,26 @@ export async function addOcrTextLayer(
         const toPdfPlacement = (placement: {
           x: number;
           y: number;
+          angleDeg?: number;
         }): { x: number; y: number; rotationDeg: number } => {
           const [x, y] = viewport.convertToPdfPoint(
             placement.x,
             viewport.height - placement.y,
           );
-          return { x, y, rotationDeg };
+          // Image space is y-down, PDF space is y-up, so a deskew angle flips.
+          return { x, y, rotationDeg: rotationDeg - (placement.angleDeg ?? 0) };
         };
-        const image = await renderPage(proxy, {
-          targetWidthPx,
-          format: 'jpeg',
-          quality,
-        });
-        engine ??= await recognize();
-        const recognized = await engine.recognize(
-          new Blob(
-            [
-              image.data instanceof Uint8Array
-                ? (image.data.slice().buffer as ArrayBuffer)
-                : image.data,
-            ],
-            { type: 'image/jpeg' },
-          ),
+
+        const pixels = await renderPixels(proxy, { targetWidthPx });
+        const prepared = preprocessForOcr(pixels, { profile });
+        engine ??= await recognize({ language });
+        const oriented = await recognizeOriented(
+          { data: prepared.data, width: prepared.width, height: prepared.height },
+          (image: OcrImageData, recognizeOptions) => engine!.recognize(image, recognizeOptions),
           {
             signal: ctx.signal,
+            // The raster's true resolution; see the note in `ocr.ts`.
+            dpi: viewport.width > 0 ? pixels.width / (viewport.width / 72) : undefined,
             onProgress: (engineProgress) => {
               const ratio =
                 engineProgress.ratio !== undefined
@@ -218,20 +238,39 @@ export async function addOcrTextLayer(
             },
           },
         );
+        const recognized = oriented.page;
 
-        const placements = buildOcrPlacements(recognized, {
-          imageWidthPx: image.width,
-          imageHeightPx: image.height,
+        // Outermost last: recognized pixels -> preprocessed -> source raster.
+        const transforms: OcrPreprocessTransform[] = oriented.transform
+          ? [oriented.transform, prepared.transform]
+          : [prepared.transform];
+
+        // Choose the face before building placements: it decides which
+        // characters can be written at all.
+        const needsUnicode = ocrPageNeedsUnicode(recognized);
+        const textFont = needsUnicode
+          ? (unicodeFont ??= await ensureOcrTextFont(out, true))
+          : (asciiFont ??= await ensureOcrTextFont(out, false));
+        if (needsUnicode && !textFont.unicode) {
+          warnings.push(
+            `ocr-unicode-unavailable: page ${pageNumber} needs characters beyond Latin-1 and the Unicode font was not available; those characters were dropped`,
+          );
+        }
+        const filter = textFont.unicode
+          ? (text: string) => sanitizeOcrTextForCoverage(text, textFont.covers)
+          : sanitizeOcrText;
+
+        const mapping = {
+          imageWidthPx: prepared.transform.srcWidth,
+          imageHeightPx: prepared.transform.srcHeight,
           pageWidthPt: viewport.width,
           pageHeightPt: viewport.height,
-        });
-        const summary = summarizeOcrPage(recognized, {
-          imageWidthPx: image.width,
-          imageHeightPx: image.height,
-          pageWidthPt: viewport.width,
-          pageHeightPt: viewport.height,
-        });
-        const confidence = meanConfidence(recognized);
+          transforms,
+          sanitize: filter,
+        };
+        const placements = buildOcrPlacements(recognized, mapping);
+        const summary = summarizeOcrPage(recognized, mapping);
+        const confidence = meanConfidence(recognized, filter);
 
         if (placements.length === 0) {
           warnings.push(`ocr-empty-page: page ${pageNumber} produced no encodable words`);
@@ -248,9 +287,8 @@ export async function addOcrTextLayer(
           continue;
         }
 
-        font ??= await out.embedFont(StandardFonts.Helvetica);
         const page = out.getPage(pageIndex);
-        drawOcrTextLayer(page, font, placements, toPdfPlacement);
+        drawOcrTextLayer(page, textFont.font, placements, toPdfPlacement);
         placementsByPage.set(pageNumber, placements.length);
         placementsTotal += placements.length;
 
@@ -260,7 +298,7 @@ export async function addOcrTextLayer(
         wordCount += placements.length;
         for (const line of recognized.lines) {
           for (const word of line.words) {
-            if (sanitizeOcrText(word.text).length === 0) continue;
+            if (filter(word.text).length === 0) continue;
             confidenceSum += word.confidence;
             confidenceWordCount += 1;
           }

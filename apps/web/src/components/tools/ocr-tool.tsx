@@ -4,10 +4,10 @@
  * The visible page is not reconstructed. Recognition adds an invisible text
  * layer over the original scan, so searching and copy-and-paste work while the
  * page still looks exactly like the document the user supplied. The UI says
- * that plainly, and names the two costs up front: the first run downloads a
- * ~15 MB recognizer, and recognition is English-only.
+ * that plainly, and names the one real cost up front: the language model is
+ * downloaded once per language, then works offline.
  *
- * Pages that already carry a text layer are copied untouched by the engine.
+ * Pages that already carry a text layer are kept untouched by the engine.
  * That is why the result reports recognized pages and kept pages separately:
  * re-OCR-ing a searchable PDF would only degrade its text.
  */
@@ -16,7 +16,10 @@ import { useState } from 'react';
 import { Loader2, ScanText, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import {
+  DEFAULT_OCR_LANGUAGE,
+  OCR_LANGUAGES,
   OCR_LIMITS,
+  ocrLanguageInfo,
   ocrTimeoutForPageCount,
   type InspectOutput,
   type OcrJobOutput,
@@ -51,7 +54,7 @@ const QUALITY_PRESETS = [
   {
     id: 'sharp',
     label: 'Sharp — 3200 px wide',
-    hint: 'Best for small print and faxes. Produces a larger PDF and takes longer.',
+    hint: 'Best for small print and faxes. Takes longer, and the page is still copied unchanged.',
     targetWidthPx: 3200,
     quality: 0.92,
   },
@@ -63,6 +66,12 @@ export function OcrTool() {
   const [file, setFile] = useState<File | null>(null);
   const [inspect, setInspect] = useState<InspectOutput['documents'][number] | null>(null);
   const [presetId, setPresetId] = useState<PresetId>('balanced');
+  /**
+   * One language per run. Tesseract's models are per language and combining
+   * two makes recognition slower *and* less accurate, so the document's primary
+   * language is the honest choice.
+   */
+  const [language, setLanguage] = useState(DEFAULT_OCR_LANGUAGE);
   /**
    * Owner-restricted PDFs (permissions set, empty user password) are opened
    * with an empty password. The rebuild drops those restrictions, so the UI
@@ -76,6 +85,7 @@ export function OcrTool() {
   const running = inspectRunner.state.status === 'running' || runner.state.status === 'running';
   const overCap = inspect !== null && inspect.pageCount > OCR_LIMITS.maxPages;
   const preset = QUALITY_PRESETS.find((entry) => entry.id === presetId) ?? QUALITY_PRESETS[1];
+  const languageInfo = ocrLanguageInfo(language) ?? OCR_LANGUAGES[0]!;
 
   const handleFiles = async (incoming: File[]) => {
     if (incoming.length === 0) {
@@ -146,7 +156,7 @@ export function OcrTool() {
     }
     const outcome = await runner.run(
       inputs,
-      { targetWidthPx: preset.targetWidthPx, quality: preset.quality },
+      { targetWidthPx: preset.targetWidthPx, quality: preset.quality, language },
       { timeoutMs: ocrTimeoutForPageCount(inspect?.pageCount ?? 1) },
     );
     if (!outcome.ok) {
@@ -166,6 +176,8 @@ export function OcrTool() {
     const { result } = runner.state;
     const recognized = result.ocrPages.length;
     const kept = result.textPages.length;
+    const turned = result.rotatedPages?.length ?? 0;
+    const resultLanguage = ocrLanguageInfo(result.language) ?? languageInfo;
     return (
       <ResultPanel
         fileName={result.fileName}
@@ -179,10 +191,11 @@ export function OcrTool() {
           setInspect(null);
           setOwnerRestricted(false);
           setPresetId('balanced');
+          setLanguage(DEFAULT_OCR_LANGUAGE);
         }}
         footerNote={
           recognized > 0
-            ? 'Every recognized page was re-parsed and checked for selectable text before this download was enabled. The visible page is still the original scan; the text is an invisible layer, so proofread anything you quote.'
+            ? 'Every recognized page was re-parsed and checked for selectable text before this download was enabled. The visible page is still the original scan, copied unchanged; the text is an invisible layer, so proofread anything you quote.'
             : 'No page needed recognition, so the output was re-opened and its page count verified before this download was enabled.'
         }
       >
@@ -205,7 +218,11 @@ export function OcrTool() {
           )}
           {recognized > 0 && (
             <p className="text-xs">
-              Search and copy-and-paste now work. If a word was misread, retry at Sharp —
+              Read as {resultLanguage.label}
+              {turned > 0
+                ? ` · ${turned} page${turned === 1 ? ' was' : 's were'} turned upright`
+                : ''}
+              . Search and copy-and-paste now work. If a word was misread, retry at Sharp —
               recognition is probabilistic, not a proofread transcript.
             </p>
           )}
@@ -233,6 +250,31 @@ export function OcrTool() {
       {file && (
         <div className="space-y-4">
           <div className="rounded-xl border border-border p-4">
+            <Label htmlFor="ocr-language">Document language</Label>
+            <select
+              id="ocr-language"
+              data-testid="ocr-language"
+              value={language}
+              disabled={running}
+              onChange={(event) => setLanguage(event.target.value)}
+              className="mt-2 flex h-9 w-full max-w-sm rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
+            >
+              {OCR_LANGUAGES.map((entry) => (
+                <option key={entry.code} value={entry.code}>
+                  {entry.label} — {entry.native}
+                </option>
+              ))}
+            </select>
+            <p className="mt-2 text-xs text-muted-foreground">
+              One language per run. Only this language's model is downloaded, once (about{' '}
+              {languageInfo.approxMb} MB), then it works offline.
+              {languageInfo.layer === 'unicode'
+                ? ' This language needs accented or non-Latin characters, so the invisible text layer embeds a small Unicode font subset in the output.'
+                : ''}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border p-4">
             <Label htmlFor="ocr-quality">Recognition quality</Label>
             <select
               id="ocr-quality"
@@ -255,17 +297,17 @@ export function OcrTool() {
             <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm">
               <strong className="block">{inspect!.pageCount.toLocaleString()} pages</strong>
               <span className="text-muted-foreground">
-                OCR recognizes each scanned page and rebuilds it as an image, and this build caps a
-                run at {OCR_LIMITS.maxPages} pages. Split the document first and recognize the parts.
+                OCR recognizes each scanned page and this build caps a run at {OCR_LIMITS.maxPages}{' '}
+                pages. Split the document first and recognize the parts.
               </span>
             </div>
           )}
 
           <p className="text-sm text-muted-foreground">
-            The page keeps its scanned look. A hidden text layer is added so search and copy work.
-            Pages that already contain selectable text are copied unchanged. Recognition is
-            English-only, and the first run downloads about 15 MB of engine and language data once —
-            then it works offline.
+            The page keeps its scanned look: the original page is copied unchanged and a hidden text
+            layer is added so search and copy work. Pages that already contain selectable text are
+            kept as they are. Skewed and sideways pages are straightened for recognition, and
+            phone photos with uneven lighting are corrected first.
           </p>
 
           {ownerRestricted && (
@@ -289,6 +331,8 @@ export function OcrTool() {
                   : 'Reading…'}
                 {' · '}
                 {preset.label.replace(' — ', ' · ')}
+                {' · '}
+                {languageInfo.label}
               </p>
             </div>
             <Button size="lg" disabled={running || overCap} onClick={() => void run()}>

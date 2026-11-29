@@ -63,6 +63,12 @@ taken from it.
 | Instrument Serif | bundled via `@fontsource/instrument-serif` | OFL-1.1 | [`licenses/instrument-serif-OFL-1.1.txt`](./licenses/instrument-serif-OFL-1.1.txt) |
 | Caveat | `apps/web/src/assets/signature/caveat-*.woff2` | OFL-1.1 | [`licenses/caveat-SIL-OFL-1.1.txt`](./licenses/caveat-SIL-OFL-1.1.txt) |
 | Source Code Pro | typed-signature font | OFL-1.1 | [`licenses/source-code-pro-OFL.md`](./licenses/source-code-pro-OFL.md) |
+| DejaVu Sans | `/fonts/DejaVuSans.ttf`, emitted from `dejavu-fonts-ttf` and embedded (subsetted) in OCR output | Bitstream Vera + public-domain DejaVu changes | [`licenses/dejavu-fonts-Bitstream-Vera.txt`](./licenses/dejavu-fonts-Bitstream-Vera.txt) |
+
+DejaVu Sans is the fallback face for the invisible OCR text layer. It is only
+fetched when a page contains a character a standard PDF font cannot encode
+(Latin Extended-A, Greek, Cyrillic), and only the glyphs actually used are
+embedded in the produced PDF.
 
 ## Data and bundled engine assets
 
@@ -70,7 +76,7 @@ taken from it.
 | --- | --- | --- | --- |
 | `apps/web/public/cmaps/*.bcmap` | pdf.js | Apache-2.0 | [`licenses/tesseract-Apache-2.0.txt`](./licenses/tesseract-Apache-2.0.txt) is the Apache-2.0 text used for engine dependencies; `pdfjs-dist` ships its own copy in the package |
 | `apps/web/public/standard_fonts/*` | pdf.js standard-font data | Foxit / Liberation licences | `apps/web/public/standard_fonts/LICENSE_FOXIT`, `LICENSE_LIBERATION` |
-| `/tessdata/eng.traineddata.gz` | `@tesseract.js-data/eng` | MIT | [`licenses/tesseract-eng-data-MIT.txt`](./licenses/tesseract-eng-data-MIT.txt) |
+| `/tessdata/<lang>.traineddata.gz`, 12 languages | `@tesseract.js-data/*` (`_best_int` variant) | MIT | [`licenses/tesseract-eng-data-MIT.txt`](./licenses/tesseract-eng-data-MIT.txt) — the same MIT terms cover every language package |
 | OCR runtime (`tesseract.js`, `tesseract.js-core`) | Tesseract.js | Apache-2.0 | [`licenses/tesseract-Apache-2.0.txt`](./licenses/tesseract-Apache-2.0.txt) |
 | Node render tests (`@napi-rs/canvas`) | napi-rs | MIT | [`licenses/napi-rs-canvas-MIT.txt`](./licenses/napi-rs-canvas-MIT.txt) — dev-only, not shipped |
 

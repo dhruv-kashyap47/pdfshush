@@ -31,9 +31,9 @@ export const ARCHIVED_COPY: Record<string, ArchivedCopy> = {
     },
   },
   'sign-workflow': {
-    title: 'Send a PDF for Signature - Paused on This Deployment | PDFShush',
+    title: 'PDF Signature Workflow - Paused on This Site | PDFShush',
     description:
-      'Sign & route needs object storage, which this zero-cost deployment does not enable. Fill & Sign still signs a PDF entirely in your browser, with no upload and no links.',
+      'Sign & route needs object storage, which this deployment does not enable. Fill & Sign still signs a PDF entirely in your browser, with no upload or links.',
     what: 'collects signatures through unique expiring links, records an audit trail, and seals the finished PDF.',
     why: 'It is the only surface here that stores documents between visits: the PDF, each signature image and the sealed copy live in Cloudflare R2, and the email reminders need a queue. This deployment deliberately runs without R2 or a paid queue, so the workflow is off and no signing links are issued. Fill & Sign does the same job on one device without storing anything.',
     alternative: {

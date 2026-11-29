@@ -6,6 +6,7 @@
 
 import type { JobDefinition } from '../job.js';
 import { LIMITS, OCR_LIMITS, ocrTimeoutForPageCount } from '../limits.js';
+import { isSupportedOcrLanguage, DEFAULT_OCR_LANGUAGE } from '../ocr/languages.js';
 import { ocrDocument } from '../ocr/ocr.js';
 import { nonEmbeddedFontWarnings } from '../render/fontWarnings.js';
 import { collectWarnings, type JobWarning } from '../warnings.js';
@@ -15,8 +16,10 @@ import { baseName, safeOutputName, toArrayBuffer, totalInputBytes } from './help
 export type OcrJobOptions = {
   /** Render width in pixels, 1200..4000. */
   targetWidthPx?: number;
-  /** JPEG quality, 0.3..1. */
+  /** JPEG quality, 0.3..1. Applies only to the rare raster fallback. */
   quality?: number;
+  /** Tesseract language code from `OCR_LANGUAGES`; defaults to English. */
+  language?: string;
   /** Override the output file name (extension optional). */
   outputName?: string;
 };
@@ -34,10 +37,14 @@ export interface OcrJobOutput {
   ocrPages: number[];
   /** 1-based pages copied unchanged because they already had text. */
   textPages: number[];
+  /** 1-based pages whose orientation had to be corrected. */
+  rotatedPages: number[];
   wordCount: number;
   characterCount: number;
   /** Word-weighted recognizer confidence, 0..100. */
   averageConfidence: number;
+  /** Language actually used. */
+  language: string;
   warnings?: JobWarning[];
 }
 
@@ -66,6 +73,10 @@ export const ocrJob: JobDefinition<OcrJobInput, OcrJobOutput> = {
       issues.push({ message: 'Quality must be between 0.3 and 1' });
     }
 
+    if (input.options?.language !== undefined && !isSupportedOcrLanguage(input.options.language)) {
+      issues.push({ message: 'That recognition language is not available in this build' });
+    }
+
     return issues.length > 0 ? { ok: false, issues } : { ok: true };
   },
 
@@ -82,6 +93,7 @@ export const ocrJob: JobDefinition<OcrJobInput, OcrJobOutput> = {
 
   async run(input, ctx) {
     const file = input.files[0]!;
+    const language = input.options?.language ?? DEFAULT_OCR_LANGUAGE;
     const result = await ocrDocument(
       file.data,
       {
@@ -89,6 +101,7 @@ export const ocrJob: JobDefinition<OcrJobInput, OcrJobOutput> = {
           ? { targetWidthPx: input.options.targetWidthPx }
           : {}),
         ...(input.options?.quality !== undefined ? { quality: input.options.quality } : {}),
+        language,
       },
       ctx,
       file.password,
@@ -99,10 +112,15 @@ export const ocrJob: JobDefinition<OcrJobInput, OcrJobOutput> = {
       fileName: safeOutputName(input.options?.outputName, `${baseName(file.name)}-ocr`),
       ocrPages: result.ocrPages,
       textPages: result.textPages,
+      rotatedPages: result.rotatedPages,
       wordCount: result.wordCount,
       characterCount: result.characterCount,
       averageConfidence: result.averageConfidence,
-      warnings: collectWarnings(await nonEmbeddedFontWarnings(file.data, file.password)),
+      language: result.language,
+      warnings: collectWarnings([
+        ...result.warnings,
+        ...(await nonEmbeddedFontWarnings(file.data, file.password)),
+      ]),
     };
   },
 };

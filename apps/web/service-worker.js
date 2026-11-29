@@ -92,9 +92,12 @@ function isCacheableAsset(url) {
   return (
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/icons/') ||
-    // The OCR language model: same-origin, versioned by the dependency, and
-    // ~11 MB, so a reload must not fetch it again.
+    // OCR language models: same-origin, versioned by the dependency, and
+    // several megabytes each, so a reload must not fetch them again. Only the
+    // language actually used is ever requested, and it is cached on first use.
     url.pathname.startsWith('/tessdata/') ||
+    // The Unicode text-layer face, fetched only when a page needs it.
+    url.pathname.startsWith('/fonts/') ||
     url.pathname === '/favicon.ico' ||
     url.pathname === '/manifest.webmanifest'
   );

@@ -72,8 +72,28 @@ function buildScannedPdf(jpeg, width, height) {
   return Buffer.concat([body, Buffer.from(xref, 'latin1')]);
 }
 
-/** A real JPEG scan: black text on white, rendered at ~200 dpi. */
-function buildScanImage() {
+const INVOICE_LINES = [
+  { text: 'INVOICE 2026', size: 84, bold: true },
+  { text: 'ACME SUPPLIES LTD', size: 52 },
+  { text: 'PAID IN FULL', size: 52 },
+  { text: 'TOTAL 42', size: 64, bold: true },
+];
+
+const POLISH_LINES = [
+  { text: 'Raport roczny', size: 84, bold: true },
+  { text: 'Zażółć gęślą jaźń', size: 52 },
+  { text: 'Przebudowa ulicy Źródlanej', size: 52 },
+  { text: 'Łódź, 9 września 2026', size: 60, bold: true },
+];
+
+/**
+ * A real JPEG scan: black text on white, rendered at ~200 dpi.
+ *
+ * `rotate` turns the whole page, which is how a duplex scan or a phone photo
+ * comes out upside down. The content is drawn upright first and then rotated,
+ * so the pixels are exactly what a scanner would produce.
+ */
+function buildScanImage({ rotate = 0, lines = INVOICE_LINES } = {}) {
   const { createCanvas } = require('@napi-rs/canvas');
   const width = 1700;
   const height = 2404;
@@ -85,15 +105,25 @@ function buildScanImage() {
   ctx.fillStyle = '#111111';
   ctx.textBaseline = 'top';
 
-  ctx.font = 'bold 84px Arial';
-  ctx.fillText('INVOICE 2026', 150, 220);
-  ctx.font = '52px Arial';
-  ctx.fillText('ACME SUPPLIES LTD', 150, 350);
-  ctx.fillText('PAID IN FULL', 150, 430);
-  ctx.font = 'bold 64px Arial';
-  ctx.fillText('TOTAL 42', 150, 560);
+  let y = 220;
+  for (const line of lines) {
+    ctx.font = `${line.bold ? 'bold ' : ''}${line.size}px Arial`;
+    ctx.fillText(line.text, 150, y);
+    y += Math.round(line.size * 1.25);
+  }
 
-  return { jpeg: canvas.toBuffer('image/jpeg', 92), width, height };
+  if (rotate === 0) {
+    return { jpeg: canvas.toBuffer('image/jpeg', 92), width, height };
+  }
+
+  const turned = createCanvas(width, height);
+  const turnedCtx = turned.getContext('2d');
+  turnedCtx.fillStyle = '#ffffff';
+  turnedCtx.fillRect(0, 0, width, height);
+  turnedCtx.translate(width / 2, height / 2);
+  turnedCtx.rotate((rotate * Math.PI) / 180);
+  turnedCtx.drawImage(canvas, -width / 2, -height / 2);
+  return { jpeg: turned.toBuffer('image/jpeg', 92), width, height };
 }
 
 /** Applies AES-256 protection; an empty user password means permissions only. */
@@ -192,6 +222,14 @@ async function main() {
   await writeFile(restrictedPath, await protectPdf(scanBytes, ''));
   const passwordPath = path.join(FIXTURES, 'ocr-password.pdf');
   await writeFile(passwordPath, await protectPdf(scanBytes, 'secret-password'));
+
+  const uprightScan = buildScanImage({ rotate: 180 });
+  const upsideDownPath = path.join(FIXTURES, 'ocr-upside-down.pdf');
+  await writeFile(upsideDownPath, buildScannedPdf(uprightScan.jpeg, uprightScan.width, uprightScan.height));
+
+  const polishScan = buildScanImage({ lines: POLISH_LINES });
+  const polishPath = path.join(FIXTURES, 'ocr-polish.pdf');
+  await writeFile(polishPath, buildScannedPdf(polishScan.jpeg, polishScan.width, polishScan.height));
 
   const browser = await chromium.launch({ channel: 'msedge' });
   const context = await browser.newContext({ viewport: { width: 1440, height: 960 } });
@@ -309,6 +347,77 @@ async function main() {
     check(
       'no OCR run is offered for a locked file',
       (await page.getByRole('button', { name: 'Make searchable' }).count()) === 0,
+    );
+
+    console.log('\n6. An upside-down scan is turned upright and read');
+    await open(page, '/tools/ocr-pdf');
+    await page.locator('input[type="file"]').setInputFiles([upsideDownPath]);
+    const turnedRun = page.getByRole('button', { name: 'Make searchable' });
+    await waitFor(async () => turnedRun.isEnabled(), 60_000, 'upside-down OCR run button');
+    await turnedRun.click();
+    const turnedSummary = page.locator('[data-testid="ocr-summary"]');
+    await turnedSummary.waitFor({ timeout: 300_000 });
+    const turnedText = (await turnedSummary.textContent()) ?? '';
+    check('the upside-down page was recognized', /Recognized 1 page/i.test(turnedText), turnedText);
+    check('the correction is reported', /turned upright/i.test(turnedText), turnedText);
+
+    const turnedDownload = await download(page);
+    const turnedPath = path.join(FIXTURES, 'ocr-upside-down-roundtrip.pdf');
+    await writeFile(turnedPath, turnedDownload.bytes);
+    await open(page, '/tools/pdf-to-text');
+    await page.locator('input[type="file"]').setInputFiles([turnedPath]);
+    await page.getByRole('button', { name: 'Extract text' }).click();
+    const turnedPre = page.locator('pre');
+    await turnedPre.waitFor({ timeout: 120_000 });
+    const turnedExtracted = normalize((await turnedPre.textContent()) ?? '');
+    check(
+      'the upside-down page yields real text, not noise',
+      turnedExtracted.includes('INVOICE 2026') && turnedExtracted.includes('TOTAL 42'),
+      turnedExtracted.slice(0, 100),
+    );
+
+    console.log('\n7. Polish text keeps its diacritics in the PDF');
+    await open(page, '/tools/ocr-pdf');
+    await page.locator('input[type="file"]').setInputFiles([polishPath]);
+    const polishRun = page.getByRole('button', { name: 'Make searchable' });
+    await waitFor(async () => polishRun.isEnabled(), 60_000, 'Polish OCR run button');
+    await page.locator('[data-testid="ocr-language"]').selectOption('pol');
+    await polishRun.click();
+    const polishSummary = page.locator('[data-testid="ocr-summary"]');
+    await polishSummary.waitFor({ timeout: 300_000 });
+    const polishText = (await polishSummary.textContent()) ?? '';
+    check('the Polish page was recognized', /Recognized 1 page/i.test(polishText), polishText);
+    check('the result names the language it read', /Polish/i.test(polishText), polishText);
+
+    const polishDownload = await download(page);
+    const polishRoundTrip = path.join(FIXTURES, 'ocr-polish-roundtrip.pdf');
+    await writeFile(polishRoundTrip, polishDownload.bytes);
+
+    // The layer cannot be written with a standard font, so the output must
+    // carry an embedded TrueType subset. Without it the diacritics would be
+    // dropped and only ASCII would survive extraction.
+    check(
+      'the output embeds a Unicode font subset',
+      polishDownload.bytes.includes('FontFile2'),
+      `${polishDownload.bytes.byteLength} bytes`,
+    );
+
+    await open(page, '/tools/pdf-to-text');
+    await page.locator('input[type="file"]').setInputFiles([polishRoundTrip]);
+    await page.getByRole('button', { name: 'Extract text' }).click();
+    const polishPre = page.locator('pre');
+    await polishPre.waitFor({ timeout: 120_000 });
+    const polishExtracted = normalize((await polishPre.textContent()) ?? '');
+    console.log(`  extracted: ${polishExtracted.slice(0, 120)}`);
+    check(
+      'the diacritics survive extraction',
+      polishExtracted.includes('ZAŻÓŁĆ') && polishExtracted.includes('GĘŚLĄ'),
+      polishExtracted.slice(0, 120),
+    );
+    check(
+      'the accented date survives extraction',
+      polishExtracted.includes('ŁÓDŹ') && polishExtracted.includes('WRZEŚNIA'),
+      polishExtracted.slice(0, 120),
     );
 
     check(

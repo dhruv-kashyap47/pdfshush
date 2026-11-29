@@ -8,7 +8,8 @@ updatedAt: "2026-11-26"
 relatedTools:
   - ocr-pdf
   - pdf-to-text
-relatedGuides: []
+relatedGuides:
+  - offline-ocr-pdf
 faq:
   - "What does OCR add to a scanned PDF? :: A text layer that sits over the page image, so search, copy and screen readers can use the words. The image itself is not replaced."
   - "Why is OCR inaccurate on some scans? :: Skew, low resolution, faint ink and unusual fonts all reduce accuracy. A straight 300 dpi scan is the best starting point."
@@ -41,6 +42,8 @@ File compression matters too. A heavily compressed JPEG can develop blocky artif
 OCR engines use a language model to decide which characters and words are likely. Telling the engine the wrong language does not just affect hyphenation and spell-check suggestions; it changes which characters the engine expects to see. English text processed with a language pack that lacks accented characters will lose accents. Text in a language with different letterforms may be mapped onto the closest Latin characters and produce nonsense. Numbers and punctuation can also be affected.
 
 Choose the language of the document, not the language of your computer. For a file with pages in two languages, check whether the tool lets you select multiple languages or process pages separately. Running a mixed document through a single language model usually produces a text layer that is good in one language and poor in the other. If the tool has an option for a script rather than a country, use the script that matches the printed text.
+
+The browser tool on this site covers twelve languages, including accented Latin, Polish, Turkish, Czech, and Cyrillic for Russian and Ukrainian, at [OCR PDF](/tools/ocr-pdf). It takes one language per run, which is the honest design for a single document; a genuinely bilingual file is better split and processed twice than pushed through a combined model that is weaker at both.
 
 A related trap is assuming that the language setting fixes spelling. It does not. OCR output is a transcription of shapes, not a corrected document. Names, technical terms, and words in another language will still come out wrong if the shapes are ambiguous. Do not run a global spell-check over OCR text and accept every change, because it will quietly rewrite product codes and proper nouns.
 
@@ -77,7 +80,7 @@ For a long document, sample the first page, a middle page, and the last page, pl
 
 Adding a text layer means adding data: the recognized characters, their positions, and often font information so the viewer can display selections correctly. Some tools also embed a subset of fonts. On a small, heavily compressed scan, that extra data can be a significant fraction of the original size. A file that was mostly one compressed image per page now has an image plus text plus positioning information.
 
-The result depends on the tool and the settings. Some OCR tools recompress the page images while they work, which can make the output smaller or larger depending on the original compression and the new quality setting. Others preserve the images exactly and simply add the text layer. If size matters, compare the output with the original before deciding which one to keep. Compressing the OCR result afterward can reduce size, but aggressive compression can blur the image that the text layer depends on, so check the pages again after compressing.
+The result depends on the tool and the settings. Some OCR tools recompress the page images while they work, which can make the output smaller or larger depending on the original compression and the new quality setting. Others preserve the images exactly and simply add the text layer, which is the approach at [OCR PDF](/tools/ocr-pdf): pages are copied rather than rebuilt, so the output is the original scan plus a few kilobytes of text. If size matters, compare the output with the original before deciding which one to keep. Compressing the OCR result afterward can reduce size, but aggressive compression can blur the image that the text layer depends on, so check the pages again after compressing.
 
 Keep the original scan. The OCR file is a derived copy, and if the text layer turns out to be poor, you want to be able to go back and try again with a better input or a different language setting.
 

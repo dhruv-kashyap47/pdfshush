@@ -159,7 +159,7 @@ export function WordToPdfTool() {
         setProgress({
           phase: 'Adding a searchable text layer',
           ratio: 0.78,
-          message: `The first OCR run downloads about 15 MB of recognizer data; ${OCR_LIMITS.maxPages} pages maximum.`,
+          message: `The first OCR run downloads the recognizer and one language model (a few megabytes); ${OCR_LIMITS.maxPages} pages maximum.`,
         });
         const ocrOutcome = await ocrRunner.run(
           [
@@ -268,8 +268,8 @@ export function WordToPdfTool() {
                 <ScanText className="h-3.5 w-3.5" /> Add a searchable text layer (OCR)
               </span>
               <span className="mt-0.5 block text-xs text-muted-foreground">
-                Off by default. Recognition is English-only, probabilistic, and the first run downloads
-                about 15 MB. Without it the PDF is an image of each page.
+                Off by default. Recognition is probabilistic, and the first run downloads a
+                recognizer plus one language model. Without it the PDF is an image of each page.
               </span>
             </span>
           </label>

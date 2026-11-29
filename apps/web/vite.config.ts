@@ -8,6 +8,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from 'vite';
 import { prerenderPlugin, prerenderedRoutesPlugin } from './build/prerender.ts';
 import { buildCsp } from './src/lib/csp.ts';
+import { OCR_LANGUAGES } from '@pdfshush/pdf-core/ocr/languages';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -141,57 +142,135 @@ function serviceWorkerPlugin(): Plugin {
 }
 
 /**
- * Serves the English OCR model at a stable, same-origin path.
+ * Serves the OCR models and the Unicode text-layer face at stable, same-origin
+ * paths.
  *
- * Tesseract asks for `<langPath>/eng.traineddata.gz`. Emitting the gzip under a
- * content-hashed asset name would make `langPath` change with every build and
- * force a fresh ~11 MB download, so this emits a fixed path instead. The file
- * comes from `@tesseract.js-data/eng`, a devDependency: it is build input, not
- * runtime code, and the shipped artifact is the emitted asset.
+ * Two things matter here and they are both about *not* re-downloading:
  *
- * The response deliberately has no `Content-Encoding: gzip` header. Tesseract
+ * 1. **Fixed paths, not content hashes.** Tesseract asks for
+ *    `<langPath>/<lang>.traineddata.gz` and the text-layer code asks for
+ *    `/fonts/DejaVuSans.ttf`. A content-hashed name would change on every build
+ *    and force several megabytes down the wire again for an unchanged model.
+ *
+ * 2. **Every shipped language, but only one is ever fetched.** The recognizer
+ *    requests one language per run, so listing twelve costs the visitor nothing
+ *    until they pick a non-English document.
+ *
+ * The `_best_int` traineddata variant is used deliberately: it is the integer
+ * requantization of the "best" model, roughly a third of the download and
+ * several times faster, with no measured accuracy difference on the benchmark
+ * corpus in `tests/ocr`.
+ *
+ * Responses deliberately carry no `Content-Encoding: gzip` header. Tesseract
  * gunzips the bytes itself; letting the browser decompress them first would
  * make the model look corrupt.
  */
-function ocrTrainedDataPlugin(): Plugin {
-  const assetName = 'tessdata/eng.traineddata.gz';
-  let sourcePath: string | null = null;
+function ocrAssetsPlugin(): Plugin {
+  const trainedDataDir = 'tessdata';
+  const fontAssetName = 'fonts/DejaVuSans.ttf';
+  const variant = '4.0.0_best_int';
+  const require = createRequire(import.meta.url);
+  const cache: { trained: Map<string, string | null>; font: string | null } = {
+    trained: new Map(),
+    font: null,
+  };
 
-  const resolveSource = (): string => {
-    if (sourcePath) return sourcePath;
-    const require = createRequire(import.meta.url);
-    const packageJson = require.resolve('@tesseract.js-data/eng/package.json');
-    sourcePath = path.join(path.dirname(packageJson), '4.0.0', 'eng.traineddata.gz');
-    return sourcePath;
+  const resolveTrainedData = (language: string): string | null => {
+    if (!/^[a-z]{3}$/.test(language)) return null;
+    if (cache.trained.has(language)) return cache.trained.get(language) ?? null;
+    let resolved: string | null = null;
+    try {
+      const packageJson = require.resolve(`@tesseract.js-data/${language}/package.json`);
+      const candidate = path.join(path.dirname(packageJson), variant, `${language}.traineddata.gz`);
+      if (existsSync(candidate)) resolved = candidate;
+    } catch {
+      resolved = null;
+    }
+    cache.trained.set(language, resolved);
+    return resolved;
+  };
+
+  const resolveFont = (): string | null => {
+    if (cache.font) return cache.font;
+    try {
+      const packageJson = require.resolve('dejavu-fonts-ttf/package.json');
+      const candidate = path.join(path.dirname(packageJson), 'ttf', 'DejaVuSans.ttf');
+      if (existsSync(candidate)) cache.font = candidate;
+    } catch {
+      cache.font = null;
+    }
+    return cache.font;
+  };
+
+  const send = (response: import('node:http').ServerResponse, file: string, type: string) => {
+    const body = readFileSync(file);
+    response.setHeader('Content-Type', type);
+    response.setHeader('Content-Length', String(body.byteLength));
+    // Versioned by the dependency, not by the build; a long cache is correct.
+    response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    response.end(body);
   };
 
   return {
-    name: 'pdfshush-ocr-traineddata',
+    name: 'pdfshush-ocr-assets',
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
         if (request.method !== 'GET' || !request.url) return next();
         let pathname: string;
         try {
-          pathname = new URL(request.url, 'http://localhost').pathname;
+          pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
         } catch {
           return next();
         }
-        if (pathname !== `/${assetName}`) return next();
-        const file = readFileSync(resolveSource());
-        response.setHeader('Content-Type', 'application/gzip');
-        response.setHeader('Content-Length', String(file.byteLength));
-        // The model is versioned by the dependency, not by the build; a long
-        // cache is correct and saves the download on a reload.
-        response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-        response.end(file);
+
+        if (pathname === `/${fontAssetName}`) {
+          const file = resolveFont();
+          if (!file) {
+            response.statusCode = 404;
+            response.end('Font not installed');
+            return;
+          }
+          send(response, file, 'font/ttf');
+          return;
+        }
+
+        const match = pathname.match(/^\/tessdata\/([a-z]{3})\.traineddata\.gz$/);
+        if (match) {
+          const file = resolveTrainedData(match[1]!);
+          if (!file) {
+            response.statusCode = 404;
+            response.end('Language model not installed');
+            return;
+          }
+          send(response, file, 'application/gzip');
+          return;
+        }
+
+        next();
       });
     },
     generateBundle() {
-      this.emitFile({
-        type: 'asset',
-        fileName: assetName,
-        source: readFileSync(resolveSource()),
-      });
+      for (const language of OCR_LANGUAGES) {
+        const file = resolveTrainedData(language.code);
+        if (!file) {
+          this.error(
+            `Missing OCR language data for "${language.code}". Add @tesseract.js-data/${language.code} as a devDependency.`,
+          );
+        }
+        this.emitFile({
+          type: 'asset',
+          fileName: `${trainedDataDir}/${language.code}.traineddata.gz`,
+          source: readFileSync(file!),
+        });
+      }
+
+      const font = resolveFont();
+      if (!font) {
+        this.error(
+          'Missing the Unicode text-layer font. Add dejavu-fonts-ttf as a devDependency.',
+        );
+      }
+      this.emitFile({ type: 'asset', fileName: fontAssetName, source: readFileSync(font!) });
     },
   };
 }
@@ -274,7 +353,7 @@ export default defineConfig(({ mode }) => {
       guidesPlugin(rootDir),
       cspPlugin(extraCspOrigins),
       serviceWorkerPlugin(),
-      ocrTrainedDataPlugin(),
+      ocrAssetsPlugin(),
       previewAsset404Plugin(),
       prerenderPlugin({
         rootDir,

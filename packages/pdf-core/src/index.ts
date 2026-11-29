@@ -186,8 +186,15 @@ export { sanitizeOcrText, buildOcrPlacements, summarizeOcrPage } from './ocr/lay
 export type { OcrPageMapping, OcrPlacement, OcrBlockSummary, OcrLayoutSummary } from './ocr/layout.js';
 export { drawOcrTextLayer } from './ocr/draw.js';
 export type { OcrLayerTransform, OcrPdfPlacement, OcrPlacementConverter } from './ocr/draw.js';
-export { configureOcrRuntime, createOcrEngine, hasOcrRuntime } from './ocr/runtime.js';
-export type { OcrRuntimeConfig } from './ocr/runtime.js';
+export { configureOcrRuntime, createOcrEngine, hasOcrRuntime, loadUnicodeOcrFont } from './ocr/runtime.js';
+export type { OcrRuntimeConfig, OcrUnicodeFontLoader } from './ocr/runtime.js';
+export {
+  canEncodeWinAnsi,
+  ocrPageNeedsUnicode,
+  sanitizeOcrTextForCoverage,
+} from './ocr/layout.js';
+export { ensureOcrTextFont, resetOcrTextFontCache } from './ocr/textfont.js';
+export type { OcrTextFont } from './ocr/textfont.js';
 export { ocrDocument, pageHasTextLayer } from './ocr/ocr.js';
 export type { OcrOptions, OcrResult } from './ocr/ocr.js';
 export { addOcrTextLayer } from './ocr/textLayer.js';
@@ -196,10 +203,37 @@ export type {
   OcrTextLayerResult,
   OcrTextPageResult,
 } from './ocr/textLayer.js';
+export {
+  preprocessForOcr,
+  estimateSkew,
+  sauvola,
+  grayscale,
+  mapPreprocessedPointToSource,
+  rotateOcrImage,
+  downscaleOcrImage,
+} from './ocr/preprocess.js';
+export type {
+  OcrImageData,
+  OcrPreprocessOptions,
+  OcrPreprocessProfile,
+  OcrPreprocessResult,
+  OcrPreprocessTransform,
+} from './ocr/preprocess.js';
+export { recognizeOriented } from './ocr/orientation.js';
+export type { OrientedRecognition, OrientedRecognizeOptions, OcrQuarterTurn } from './ocr/orientation.js';
+export {
+  OCR_LANGUAGES,
+  DEFAULT_OCR_LANGUAGE,
+  ocrLanguageInfo,
+  isSupportedOcrLanguage,
+  languageNeedsUnicodeLayer,
+} from './ocr/languages.js';
+export type { OcrLanguageInfo } from './ocr/languages.js';
 export { OcrUnavailableError } from './ocr/types.js';
 export type {
   OcrBox,
   OcrEngine,
+  OcrEngineConfig,
   OcrEngineFactory,
   OcrEngineProgress,
   OcrLine,

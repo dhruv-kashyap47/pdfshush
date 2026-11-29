@@ -91,6 +91,10 @@ export function drawOcrTextLayer(
     }
 
     const point = convert(placement);
+    // A deskewed page keeps its original content angle: the invisible run must
+    // follow the real baseline. Image space is y-down (clockwise positive) and
+    // PDF space is y-up (counter-clockwise positive), hence the subtraction.
+    const rotationDeg = point.rotationDeg - (placement.angleDeg ?? 0);
     page.drawText(placement.text, {
       x: point.x,
       y: point.y,
@@ -98,7 +102,7 @@ export function drawOcrTextLayer(
       font,
       color: rgb(0, 0, 0),
       renderMode: TextRenderingMode.Invisible,
-      ...(point.rotationDeg !== 0 ? { rotate: degrees(point.rotationDeg) } : {}),
+      ...(rotationDeg !== 0 ? { rotate: degrees(rotationDeg) } : {}),
       ...(characterSpacing !== undefined ? { characterSpacing } : {}),
     });
   }

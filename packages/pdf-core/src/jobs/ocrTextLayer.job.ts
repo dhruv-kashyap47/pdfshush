@@ -8,6 +8,7 @@
 
 import type { JobDefinition } from '../job.js';
 import { LIMITS, OCR_LIMITS, ocrTimeoutForPageCount } from '../limits.js';
+import { DEFAULT_OCR_LANGUAGE, isSupportedOcrLanguage } from '../ocr/languages.js';
 import { addOcrTextLayer, type OcrTextPageResult } from '../ocr/textLayer.js';
 import { collectWarnings, type JobWarning } from '../warnings.js';
 import { baseName, safeOutputName, toArrayBuffer, totalInputBytes } from './helpers.js';
@@ -16,7 +17,10 @@ export type OcrTextLayerJobOptions = {
   /** Zero-based pages; empty means every page (pages with text are skipped). */
   pageIndexes?: number[];
   targetWidthPx?: number;
+  /** Accepted for compatibility; the visible page is never re-encoded. */
   quality?: number;
+  /** Tesseract language code; defaults to English. */
+  language?: string;
   outputName?: string;
 };
 
@@ -68,6 +72,9 @@ export const ocrTextLayerJob: JobDefinition<OcrTextLayerJobInput, OcrTextLayerJo
     if (pages.some((page) => !Number.isInteger(page) || page < 0)) {
       issues.push({ message: 'Page numbers must be zero-based non-negative integers' });
     }
+    if (input.options?.language !== undefined && !isSupportedOcrLanguage(input.options.language)) {
+      issues.push({ message: 'That recognition language is not available in this build' });
+    }
     return issues.length > 0 ? { ok: false, issues } : { ok: true };
   },
 
@@ -93,6 +100,7 @@ export const ocrTextLayerJob: JobDefinition<OcrTextLayerJobInput, OcrTextLayerJo
           ? { targetWidthPx: input.options.targetWidthPx }
           : {}),
         ...(input.options?.quality !== undefined ? { quality: input.options.quality } : {}),
+        language: input.options?.language ?? DEFAULT_OCR_LANGUAGE,
       },
       ctx,
       file.password,
