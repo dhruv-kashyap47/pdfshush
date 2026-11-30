@@ -117,3 +117,8 @@ docs/*recovery-codes*
 /archive/README.md
 /archive/docs/
 /archive/apps/mcp/README.md
+
+# Conversion benchmark: generated fixtures and downloaded artifacts. Results are
+# kept so a baseline can be compared with later runs.
+tests/convert/.fixtures/
+tests/convert/artifacts/
