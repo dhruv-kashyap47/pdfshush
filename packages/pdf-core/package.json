@@ -24,7 +24,7 @@
     "@cantoo/pdf-lib": "^2.11.1",
     "@embedpdf/pdfium": "^2.15.1",
     "fflate": "^0.8.3",
-    "pdfjs-dist": "^6.4.299"
+    "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {
     "@napi-rs/canvas": "1.0.10",
