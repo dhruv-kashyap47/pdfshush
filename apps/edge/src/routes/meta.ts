@@ -18,14 +18,14 @@ import type { Context } from 'hono';
 import type { AppEnv } from '../app-env.js';
 import type { Env } from '../env.js';
 import { googleConfig } from '../auth/oidc.js';
-import { managedAiConfig } from '../ai/config.js';
+import { managedAiConfig, type ManagedAiTarget } from '../ai/config.js';
 import { AI_LIMITS } from '../ai/budget.js';
 import { fail } from '../lib/http.js';
 
 export const metaRoutes = new Hono<AppEnv>();
 
 /** What this deployment can do. The SPA's capability split reads this. */
-export function capabilities(env: Env) {
+export function capabilities(env: Env, ai = managedAiConfig(env)) {
   return {
     shape: 'free' as const,
     accounts: true,
@@ -36,25 +36,36 @@ export function capabilities(env: Env) {
     workflows: false,
     publicApi: false,
     mcp: false,
-    managedAi: managedAiConfig(env) !== undefined,
+    managedAi: ai !== undefined,
   };
 }
 
-metaRoutes.get('/api/health', (c) =>
-  c.json({
+/** `label:model` for each attempt, in configured order. Logs use the same labels. */
+function describeTargets(chain: readonly ManagedAiTarget[]) {
+  return chain.map((target) => `${target.label}:${target.model}`);
+}
+
+metaRoutes.get('/api/health', (c) => {
+  const ai = managedAiConfig(c.env);
+  return c.json({
     status: 'ok',
     shape: 'free',
     database: 'ok',
     serverJobs: false,
-    managedAi: managedAiConfig(c.env) !== undefined,
+    managedAi: ai !== undefined,
+    // Published so an operator can verify a model change with one curl. The
+    // cooldown can reorder the live attempts, but this is the configured order.
+    managedAiTargets: ai ? describeTargets(ai.chat) : [],
+    managedAiToolTargets: ai ? describeTargets(ai.tools) : [],
     time: new Date().toISOString(),
-  }),
-);
+  });
+});
 
 metaRoutes.get('/api/capabilities', (c) => c.json(capabilities(c.env)));
 
 metaRoutes.get('/api/tools', (c) => {
-  const caps = capabilities(c.env);
+  const ai = managedAiConfig(c.env);
+  const caps = capabilities(c.env, ai);
   return c.json({
     // `SERVER_SLUGS` is the set of slugs this deployment can execute on the
     // server. On the free shape that set is empty on purpose.
@@ -63,6 +74,10 @@ metaRoutes.get('/api/tools', (c) => {
     quota: { tasksPerMinute: 0, tasksPerDay: 0 },
     ai: {
       enabled: caps.managedAi,
+      // Configured attempt order, for the settings/status copy and for
+      // verifying a deploy without opening the Cloudflare dashboard.
+      targets: ai ? describeTargets(ai.chat) : [],
+      toolTargets: ai ? describeTargets(ai.tools) : [],
       // Published so a pricing page or an upgrade prompt can state the numbers
       // without hard-coding them in the client.
       limits: {

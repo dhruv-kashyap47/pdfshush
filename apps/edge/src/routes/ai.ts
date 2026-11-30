@@ -22,6 +22,12 @@ import { redactSecrets, streamForProvider } from '@pdfshush/ai-provider';
 import { LIMITS } from '@pdfshush/pdf-core/limits';
 import { managedAiConfig, type ManagedAiFeature } from '../ai/config.js';
 import { aiGlobalCaps, spendAiMessage, type Plan } from '../ai/budget.js';
+import {
+  isRetryableProviderError,
+  markTargetFailed,
+  markTargetHealthy,
+  orderTargets,
+} from '../ai/retry.js';
 import { dodoConfig } from '../billing/dodo.js';
 import { D1AuthStore, type Account } from '../db/auth-store.js';
 import { sha256Hex } from '../lib/crypto.js';
@@ -280,6 +286,9 @@ aiRoutes.post('/api/ai/chat', async (c) => {
     feature === 'edit' || feature === 'redact' || parsed.body.tools.length > 0
       ? config.tools
       : config.chat;
+  // A target that just failed moves to the back for a short cooldown; it is
+  // still attempted when every other target is cooling.
+  const attempts = orderTargets(targets);
 
   // OpenCode Go requires a stable conversation id. The browser owns it; a
   // missing or malformed header still gets a valid one for this request.
@@ -321,9 +330,11 @@ aiRoutes.post('/api/ai/chat', async (c) => {
 
       let started = false;
       let lastError: unknown;
+      const attempted: string[] = [];
 
       try {
-        for (const target of targets) {
+        for (const target of attempts) {
+          attempted.push(target.label);
           try {
             send('meta', {
               provider: target.provider,
@@ -365,15 +376,18 @@ aiRoutes.post('/api/ai/chat', async (c) => {
               },
             );
 
+            markTargetHealthy(target);
             send('done', {});
             return;
           } catch (error) {
             lastError = error;
             const raw = error instanceof Error ? error.message : String(error);
+            const retryable = !started && !abort.signal.aborted && isRetryableProviderError(error);
             console.warn('managed ai attempt failed', {
               target: target.label,
               model: target.model,
               feature,
+              retryable,
               name: error instanceof Error ? error.name : typeof error,
               shape: errorShape(raw),
               detailChars: raw.length,
@@ -381,6 +395,11 @@ aiRoutes.post('/api/ai/chat', async (c) => {
             // Output already reached the client, or the visitor left: a retry
             // would either duplicate the answer or waste another provider call.
             if (started || abort.signal.aborted) throw error;
+            // A malformed request fails identically on every target; stop
+            // instead of paying for two more rejections. Every other error is
+            // target-specific (key, quota, availability) and moves on.
+            if (!retryable) throw error;
+            markTargetFailed(target, error);
           }
         }
 
@@ -397,7 +416,7 @@ aiRoutes.post('/api/ai/chat', async (c) => {
         }
         console.warn('managed ai stream failed', {
           feature,
-          attempts: targets.map((target) => target.label),
+          attempts: attempted,
           name: error instanceof Error ? error.name : typeof error,
           shape: errorShape(raw),
           detailChars: raw.length,

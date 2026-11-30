@@ -14,6 +14,14 @@ function looksLikeCeiling(n: number): boolean {
   return n >= 1024 && (n % 1024 === 0 || n % 1000 === 0)
 }
 
+/**
+ * Rejection bodies are short in practice (`httpBodyDetail` already truncates the
+ * provider's echo). Scanning an unbounded error string — a streamed error event
+ * can carry arbitrary payload — would make every non-retryable 400 pay an O(n)
+ * regex walk for nothing, so only the head is inspected.
+ */
+const MAX_CAP_SCAN_CHARS = 4_096
+
 // phrasing varies per vendor ("32768 > 8192, which is the maximum", "supports at most 16384",
 // "valid range is [1, 8192]"): the tightest round number below the request is the ceiling.
 //
@@ -25,8 +33,10 @@ function looksLikeCeiling(n: number): boolean {
 // then retries with a still-too-large value and fails a second time.
 export function parseOutputCapRejection(message: string, requested: number): number | null {
   if (!CAP_ERROR_PATTERN.test(message)) return null
+  const text =
+    message.length > MAX_CAP_SCAN_CHARS ? message.slice(0, MAX_CAP_SCAN_CHARS) : message
   let smallest = 0
-  for (const m of message.matchAll(/\d[\d,]*/g)) {
+  for (const m of text.matchAll(/\d[\d,]*/g)) {
     const n = Number(m[0].replace(/,/g, ''))
     if (n < requested && looksLikeCeiling(n)) {
       smallest = smallest === 0 ? n : Math.min(smallest, n)
@@ -62,12 +72,23 @@ export function resetOutputCaps(): void {
   MODEL_CAPS.clear()
 }
 
+export interface OutputCapOptions {
+  /**
+   * True once any text/tool call has reached the caller. A retry after that
+   * would duplicate visible output (and bill the prompt twice for nothing), so
+   * the original error is surfaced instead. 400s arrive before streaming, but a
+   * gateway can also fail mid-turn; this keeps the retry honest.
+   */
+  hasOutput?: () => boolean
+}
+
 // a 400 arrives before any delta reaches the caller, so the retry is invisible
 export async function withOutputCapFallback<T>(
   baseUrl: string,
   model: string,
   requested: number,
   run: (maxTokens: number) => Promise<T>,
+  options: OutputCapOptions = {},
 ): Promise<T> {
   const key = capKey(baseUrl, model)
   const known = MODEL_CAPS.get(key)
@@ -80,9 +101,12 @@ export async function withOutputCapFallback<T>(
   try {
     return await run(first)
   } catch (e) {
+    if (options.hasOutput?.()) throw e
     const message = e instanceof Error ? e.message : String(e)
     const ceiling = parseOutputCapRejection(message, first)
     if (ceiling === null) throw e
+    // Remember before retrying: a concurrent turn for the same model then
+    // skips its own doomed round trip even if this retry is aborted.
     rememberCap(key, ceiling)
     return run(ceiling)
   }

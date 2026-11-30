@@ -49,6 +49,16 @@ describe('parseOutputCapRejection', () => {
       null,
     )
   })
+
+  it('scans only the head of an oversized error body', () => {
+    const filler = 'x '.repeat(5_000)
+    expect(
+      parseOutputCapRejection(
+        `HTTP 400: max_tokens is too large. ${filler} supports at most 8192 completion tokens.`,
+        32768,
+      ),
+    ).toBe(null)
+  })
 })
 
 describe('cap cache policy', () => {
@@ -139,5 +149,43 @@ describe('streamForProvider: output cap fallback', () => {
       streamForProvider('kimi', { apiKey: 'k', model: 'kimi-k9' }, 'sys', [], [], 32768, cb()),
     ).rejects.toThrow(/HTTP 400/)
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not retry after a visible delta reached the caller', async () => {
+    let sent = 0
+    const capError = new Error(
+      'HTTP 400: {"error":{"message":"max_tokens is too large. This model supports at most 8192 completion tokens."}}',
+    )
+    await expect(
+      withOutputCapFallback(
+        'https://ep-has-output.test',
+        'm',
+        32768,
+        async () => {
+          sent += 1
+          throw capError
+        },
+        { hasOutput: () => true },
+      ),
+    ).rejects.toThrow(/HTTP 400/)
+    expect(sent).toBe(1)
+  })
+
+  it('forwards per-request body extras (OpenRouter model fallbacks)', async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(okTurn()))
+    vi.stubGlobal('fetch', fetchMock)
+    await streamForProvider(
+      'openrouter',
+      { apiKey: 'k', model: 'primary/model' },
+      'sys',
+      [],
+      [],
+      4096,
+      cb(),
+      { bodyExtras: { models: ['fallback/model:free'] } },
+    )
+    const body = JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string)
+    expect(body.model).toBe('primary/model')
+    expect(body.models).toEqual(['fallback/model:free'])
   })
 })

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/app.js';
+import { resetTargetHealth } from '../src/ai/retry.js';
 import { TestD1 } from './support/db.js';
 import { ORIGIN, executionContext, testEnv } from './support/env.js';
 
@@ -7,6 +8,7 @@ let db: TestD1;
 let env: ReturnType<typeof testEnv>;
 
 beforeEach(() => {
+  resetTargetHealth();
   db = new TestD1();
   env = testEnv(db, {
     AI_MANAGED_OPENROUTER_API_KEY: 'sk-or-test',
@@ -198,5 +200,60 @@ describe('managed AI provider order', () => {
     expect(calls).toHaveLength(1);
     expect(text).toContain('"text":"partial"');
     expect(text).toContain('event: error');
+  });
+
+  it('does not retry a malformed request across the chain', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, _init?: RequestInit): Promise<Response> => {
+        calls.push(String(input));
+        return new Response('invalid request: messages must not be empty', { status: 400 });
+      }),
+    );
+
+    const response = await post({
+      system: '',
+      messages: [{ role: 'user', text: 'hello' }],
+      tools: [],
+      feature: 'chat',
+    });
+    const text = await response.text();
+
+    // The same payload cannot succeed on the next provider.
+    expect(calls).toHaveLength(1);
+    expect(text).toContain('event: error');
+    expect(text).not.toContain('event: done');
+  });
+
+  it('tries the healthy target first after the primary was rate-limited', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, _init?: RequestInit): Promise<Response> => {
+        const url = String(input);
+        calls.push(url);
+        return url.includes('openrouter.ai')
+          ? new Response('rate limit', { status: 429 })
+          : openAiStream('go ok');
+      }),
+    );
+
+    const body = {
+      system: '',
+      messages: [{ role: 'user', text: 'hello' }],
+      tools: [],
+      feature: 'chat',
+    };
+    await (await post(body)).text();
+    await (await post(body)).text();
+
+    // First turn: OpenRouter 429, then Go. Second turn: Go only — the cooled
+    // primary is not paid for again while a healthy target exists.
+    expect(calls).toHaveLength(3);
+    expect(calls[0]).toContain('openrouter.ai');
+    expect(calls[1]).toContain('opencode.ai/inference/go');
+    expect(calls[2]).toContain('opencode.ai/inference/go');
+    expect(calls.filter((url) => url.includes('openrouter.ai'))).toHaveLength(1);
   });
 });
