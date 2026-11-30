@@ -126,21 +126,25 @@
     //   npx wrangler secret put AI_MANAGED_OPENROUTER_API_KEY   # sk-or-v1-...
     //   npx wrangler secret put AI_MANAGED_API_KEY              # oc_sk-... (OpenCode)
     //
-    // OpenRouter's free-model router is primary because it filters for tool
-    // calling and is the most reliable zero-cost path. OpenCode Go follows for
-    // chat/summarize with Beam Free and for edit/redact with DeepSeek V4.1
-    // Flash. The OpenCode free route is the last attempt; it is documented as
-    // OpenCode-client-only and may answer 403 from a Worker.
+    // OpenRouter is primary. It uses a specific :free route here, so it never
+    // spends credit; if it is retired or does not take tools, the chain falls
+    // through to OpenCode. Set `openrouter/free` instead to let OpenRouter pick
+    // a tool-capable free model per request.
+    //
+    // OpenCode Go follows for chat/summarize with Beam Free and for
+    // edit/redact with DeepSeek V4.1 Flash. The OpenCode free route is the last
+    // attempt; it is documented as OpenCode-client-only and may answer 403 from
+    // a Worker.
     "AI_MANAGED_CHAT_MODEL": "beam-free",
     "AI_MANAGED_TOOLS_MODEL": "deepseek-v4.1-flash",
     "AI_MANAGED_FREE_CHAT_MODEL": "beam-free",
     "AI_MANAGED_FREE_TOOLS_MODEL": "deepseek-v4.1-flash-free",
-    "AI_MANAGED_FALLBACK_MODEL": "openrouter/free",
+    "AI_MANAGED_FALLBACK_MODEL": "baidu/ernie-5.5-flash-preview:free",
     "AI_MANAGED_MAX_OUTPUT_TOKENS": "4096",
-    // Deployment-wide daily ceilings. OpenRouter's free router is the primary
-    // leg and limits free models per account: 50/day below $10 of credit,
-    // 1,000/day at $10+. These two sum to 40, leaving headroom for retries.
-    // Raise them to 700 and 200 together after buying the credit.
+    // Deployment-wide daily ceilings. OpenRouter's free-model quota is per
+    // account: 50/day below $10 of credit, 1,000/day at $10+. These two sum to
+    // 40, leaving headroom for retries. Raise them to 700 and 200 together
+    // after buying the credit.
     "AI_ANON_GLOBAL_PER_DAY": "30",
     "AI_PRO_GLOBAL_PER_DAY": "10",
 
