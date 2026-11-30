@@ -37,6 +37,7 @@ import {
   type TextRun,
 } from '@pdfshush/pdf-core';
 import { jobPool } from '@/lib/job-pool';
+import { withTextRasterFallback } from '@/lib/editor-text-fallback';
 import type { AiDocument } from './pdf-session';
 
 /**
@@ -468,6 +469,9 @@ export function createPdfEditSkill(doc: AiDocument, options: AiEditSkillOptions 
       text: replace,
       fontSize: Math.min(72, Math.max(4, run.fontSize || 12)),
       align: 'left',
+      // The replacement is the fallback overlay, but it still has to export:
+      // a bullet or symbol outside WinAnsi is rasterised, never refused.
+      rasterFallback: true,
       ...(run.fontFamily ? { fontFamily: run.fontFamily } : {}),
       ...(run.bold ? { bold: true } : {}),
       ...(run.italic ? { italic: true } : {}),
@@ -1134,6 +1138,10 @@ export function createPdfEditSkill(doc: AiDocument, options: AiEditSkillOptions 
           text,
           fontSize,
           align,
+          // Inserted text is an ordinary overlay: keep symbols such as `▪`
+          // drawable by letting the engine rasterise a line the font cannot
+          // encode instead of refusing the whole save.
+          rasterFallback: true,
           ...(color ? { color } : {}),
         });
         const label = `Insert text on page ${page}`;
@@ -1541,7 +1549,8 @@ export function planTextEdits(plan: AiEditPlan): { edits: TextEdit[]; overlays: 
   for (const intent of plan.intents) {
     const fallback = intent.fallbackIds
       .map((id) => byId.get(id))
-      .filter((object): object is EditorObject => object !== undefined);
+      .filter((object): object is EditorObject => object !== undefined)
+      .map(withTextRasterFallback);
     for (const id of intent.fallbackIds) linked.add(id);
     edits.push({
       id: intent.id,
@@ -1552,7 +1561,10 @@ export function planTextEdits(plan: AiEditPlan): { edits: TextEdit[]; overlays: 
       ...(fallback.length > 0 ? { fallback } : {}),
     });
   }
-  return { edits, overlays: plan.objects.filter((object) => !linked.has(object.id)) };
+  const overlays = plan.objects
+    .filter((object) => !linked.has(object.id))
+    .map(withTextRasterFallback);
+  return { edits, overlays };
 }
 
 /** The `PageRef[]` for the organize step, or null when page structure is unchanged. */

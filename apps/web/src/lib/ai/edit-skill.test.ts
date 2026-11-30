@@ -289,3 +289,26 @@ describe('layout-sensitive changes are labelled', () => {
     ]);
   });
 });
+
+describe('non-WinAnsi text opts into the raster fallback', () => {
+  // `▪` (U+25AA) is a common list bullet but is outside WinAnsi, so the engine
+  // refuses the save unless the text object allows rasterisation. Agent-built
+  // objects used to omit that flag and failed the whole export.
+  it('keeps inserted symbols saveable', () => {
+    const skill = createPdfEditSkill(doc([[run('Quarterly Report 2026')]]));
+    execute(skill, call('insert_text', { page: 1, text: '▪ Draft' }));
+
+    const text = skill.plan().objects.find((object) => object.kind === 'text');
+    expect(text).toMatchObject({ rasterFallback: true });
+  });
+
+  it('keeps replacement fallback symbols saveable', () => {
+    const skill = createPdfEditSkill(doc([[run('Quarterly Report 2026')]]));
+    execute(skill, call('replace_text', { page: 1, find: 'Report', replace: '▪ Summary' }));
+
+    const { edits, overlays } = planTextEdits(skill.plan());
+    const fallbackText = edits[0]!.fallback?.find((object) => object.kind === 'text');
+    expect(fallbackText).toMatchObject({ rasterFallback: true });
+    expect(overlays.every((object) => object.kind !== 'text' || object.rasterFallback)).toBe(true);
+  });
+});

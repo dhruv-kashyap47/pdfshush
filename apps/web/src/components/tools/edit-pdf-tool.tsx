@@ -187,6 +187,7 @@ import {
   saveDraft,
   type StoredDraft,
 } from '@/lib/editor-draft';
+import { ensureTextRasterFallback } from '@/lib/editor-text-fallback';
 import type { SignatureCapture } from '@/components/signature/signature-pad-dialog';
 
 /**
@@ -3405,18 +3406,25 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
     // Text boxes that replace an existing run become in-place edit intents. Their
     // whiteout and the box itself are excluded from the overlay pass, because the
     // job applies them only if the in-place rewrite does not work.
+    //
+    // The export snapshot opts every text object into the raster fallback. A
+    // glyph outside WinAnsi (a `▪` bullet, an emoji) made the engine refuse the
+    // whole save when the flag was missing -- which it was for agent-created
+    // text and drafts restored from older sessions. Rasterising the line keeps
+    // the character visible; the receipt names the trade-off.
+    const jobObjects = ensureTextRasterFallback(snapshot.objects);
     const edits: TextEdit[] = [];
     const linked = new Set<string>();
     /** Edit id → paragraph, so a save outcome can reach the details drawer. */
     const editParagraphs = new Map<string, { pageIndex: number; paragraphId: string }>();
     // Paragraph edits carry a native reflow plan. Prefer PDFium (original font,
     // created/removed lines); the whiteouts + preview text are only the fallback.
-    for (const object of snapshot.objects) {
+    for (const object of jobObjects) {
       if (object.kind !== 'text' && object.kind !== 'whiteout') continue;
       const plan = object.native;
       if (!plan) continue;
       const covers = (plan.coverIds ?? [])
-        .map((id) => snapshot.objects.find((candidate) => candidate.id === id))
+        .map((id) => jobObjects.find((candidate) => candidate.id === id))
         .filter((candidate): candidate is EditorObject => Boolean(candidate));
       const fallback = [...covers];
       if (object.kind === 'text') fallback.push(object);
@@ -3532,10 +3540,10 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
       linked.add(object.id);
       for (const cover of covers) linked.add(cover.id);
     }
-    for (const object of snapshot.objects) {
+    for (const object of jobObjects) {
       if (object.kind !== 'text' || !object.inPlace) continue;
       const cover = object.inPlace.coverId
-        ? snapshot.objects.find((candidate) => candidate.id === object.inPlace!.coverId)
+        ? jobObjects.find((candidate) => candidate.id === object.inPlace!.coverId)
         : undefined;
       edits.push({
         id: object.id,
@@ -3548,7 +3556,7 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
       linked.add(object.id);
       if (cover) linked.add(cover.id);
     }
-    const objects = snapshot.objects.filter((object) => !linked.has(object.id));
+    const objects = jobObjects.filter((object) => !linked.has(object.id));
     const input = await readAsInputFilesOrToast([file]);
     if (!input) return;
     const outcome = await editRunner.run(
