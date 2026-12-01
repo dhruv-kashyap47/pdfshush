@@ -436,8 +436,6 @@ function detectColumnGutters(
     /** Width of the fragment on each side of the gap, in points. */
     leftWidth: number;
     rightWidth: number;
-    leftStart: number;
-    rightEnd: number;
   }
   const candidates: Candidate[] = [];
 
@@ -455,8 +453,6 @@ function detectColumnGutters(
         rowIndex,
         leftWidth: previous.advanceEnd - previous.advanceStart,
         rightWidth: next.advanceEnd - next.advanceStart,
-        leftStart: previous.advanceStart,
-        rightEnd: next.advanceEnd,
       });
     }
   });
@@ -2127,6 +2123,11 @@ function releaseTrailingSpanning(
 
   const tolerance = Math.max(2, lineHeight * 0.4);
   for (const paragraph of paragraphs) {
+    // Only a heading counts as content that resumes after the columns. A long
+    // left column whose tail starts below the right column is still the left
+    // column; moving that tail after the right column would be worse than
+    // leaving it in place.
+    if (paragraph.role !== 'heading') continue;
     const column = columnByParagraph.get(paragraph.id);
     if (column === undefined || column < 0) continue;
     let otherBottom = 0;

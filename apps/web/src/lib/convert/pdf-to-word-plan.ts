@@ -290,9 +290,10 @@ export function buildWordPlan(layouts: PageLayout[]): WordPlan {
     for (const image of layout.images ?? []) {
       // A scanned page arrives as one page-sized bitmap once OCR has run. It is
       // the page, not a figure on it, and embedding it again would double the
-      // document.
+      // document. The threshold is deliberately near a full page: a real
+      // full-bleed figure is still worth keeping.
       const pageArea = Math.max(1, layout.widthPt * layout.heightPt);
-      if ((image.bbox.width * image.bbox.height) / pageArea >= 0.6) continue;
+      if ((image.bbox.width * image.bbox.height) / pageArea >= 0.9) continue;
       if (imageCount >= PDF_TO_WORD_LIMITS.maxImages) {
         skippedImages += 1;
         continue;

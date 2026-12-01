@@ -189,6 +189,36 @@ describe('structured page model', () => {
     expect(page.regions.some((region) => region.kind === 'column')).toBe(true);
   });
 
+  it('keeps an unbalanced left column together when it runs past the right column', () => {
+    // The left column ends with a second paragraph below the right column's
+    // bottom. It is still the left column: releasing it as full-width content
+    // would read it after the right column.
+    const items: TextSpec[] = [];
+    const left = 'Left alpha line with enough words';
+    const tail = 'Left beta line with enough words';
+    const right = 'Right column line with enough words';
+    for (let line = 0; line < 16; line += 1) {
+      items.push({ text: right, x: 330, y: 80 + line * 12, size: 11 });
+    }
+    for (let line = 0; line < 12; line += 1) {
+      items.push({ text: left, x: 36, y: 80 + line * 12, size: 11 });
+    }
+    for (let line = 0; line < 5; line += 1) {
+      items.push({ text: tail, x: 36, y: 300 + line * 12, size: 11 });
+    }
+    const page = syntheticPage({ items });
+    expect(page.columns.length).toBeGreaterThan(1);
+
+    const texts = page.readingOrder.map(
+      (id) => page.paragraphs.find((paragraph) => paragraph.id === id)?.text ?? '',
+    );
+    const beta = texts.findIndex((text) => text.includes('Left beta'));
+    const rightColumn = texts.findIndex((text) => text.includes('Right column'));
+    expect(beta).toBeGreaterThanOrEqual(0);
+    expect(rightColumn).toBeGreaterThanOrEqual(0);
+    expect(beta).toBeLessThan(rightColumn);
+  });
+
   it('recognises bullet lists, nesting and continuation lines', () => {
     const page = syntheticPage({
       items: [

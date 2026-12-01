@@ -189,9 +189,11 @@ export const textJob: JobDefinition<TextJobInput, TextJobOutput> = {
             });
             ctx.throwIfAborted();
             ocr = { pages: layer.ocrPages, averageConfidence: layer.averageConfidence };
-          } catch {
+          } catch (error) {
             // OCR is an enhancement. A host without the engine (or a page it
-            // cannot read) must still return whatever text the file has.
+            // cannot read) must still return whatever text the file has — but a
+            // cancelled job must stay cancelled.
+            if (ctx.signal.aborted) throw error;
           }
         } else {
           ocr = { pages: [], averageConfidence: 0, capped: true };

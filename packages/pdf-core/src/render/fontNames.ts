@@ -38,11 +38,15 @@ function resolve(context: PDFDocument['context'], value: unknown): unknown {
   return value instanceof PDFRef ? context.lookup(value) : value;
 }
 
-function numberAt(dict: PDFDict | undefined, key: string): number | undefined {
-  const value = dict?.get(PDFName.of(key));
-  if (!value) return undefined;
-  const resolved = value instanceof PDFRef ? undefined : value;
-  const numeric = (resolved as { asNumber?: () => number } | undefined)?.asNumber?.();
+function numberAt(
+  context: PDFDocument['context'],
+  dict: PDFDict | undefined,
+  key: string,
+): number | undefined {
+  // Descriptor numbers are frequently indirect (`Flags 12 0 R`), so the value
+  // has to be resolved through the document before it can be read.
+  const value = resolve(context, dict?.get(PDFName.of(key)));
+  const numeric = (value as { asNumber?: () => number } | undefined)?.asNumber?.();
   return typeof numeric === 'number' && Number.isFinite(numeric) ? numeric : undefined;
 }
 
@@ -50,9 +54,13 @@ function descriptorFor(context: PDFDocument['context'], font: PDFDict): PDFDict 
   const direct = resolve(context, font.get(PDFName.of('FontDescriptor')));
   if (direct instanceof PDFDict) return direct;
 
-  // Type0 fonts keep the descriptor on the descendant CIDFont.
+  // Type0 fonts keep the descriptor on the descendant CIDFont. `DescendantFonts`
+  // is a PDFArray, not a JavaScript array, so `Array.isArray` alone misses it.
   const descendants = resolve(context, font.get(PDFName.of('DescendantFonts')));
-  const first = Array.isArray(descendants) ? descendants[0] : undefined;
+  const list = Array.isArray(descendants)
+    ? descendants
+    : (descendants as { asArray?: () => unknown[] } | undefined)?.asArray?.();
+  const first = list?.[0];
   const descendant = resolve(context, first);
   if (descendant instanceof PDFDict) {
     const nested = resolve(context, descendant.get(PDFName.of('FontDescriptor')));
@@ -66,10 +74,10 @@ function infoFromFont(context: PDFDocument['context'], font: PDFDict): PdfFontIn
   const baseFont = (raw?.toString() ?? '').replace(/^\//, '').replace(SUBSET_PREFIX, '');
 
   const descriptor = descriptorFor(context, font);
-  const flags = numberAt(descriptor, 'Flags') ?? 0;
-  const weight = numberAt(descriptor, 'FontWeight');
-  const stemV = numberAt(descriptor, 'StemV');
-  const italicAngle = numberAt(descriptor, 'ItalicAngle') ?? 0;
+  const flags = numberAt(context, descriptor, 'Flags') ?? 0;
+  const weight = numberAt(context, descriptor, 'FontWeight');
+  const stemV = numberAt(context, descriptor, 'StemV');
+  const italicAngle = numberAt(context, descriptor, 'ItalicAngle') ?? 0;
 
   const bold =
     BOLD_NAME.test(baseFont) ||

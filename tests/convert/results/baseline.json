@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T07:58:54.437Z",
+  "generatedAt": "2026-12-01T08:46:02.842Z",
   "base": "http://127.0.0.1:5173",
   "fixtures": [
     "letter-simple",
@@ -16,7 +16,7 @@
     {
       "fixture": "letter-simple",
       "tool": "pdf-to-text",
-      "ms": 1028,
+      "ms": 1069,
       "bytes": 1036,
       "consoleErrors": [],
       "scores": {
@@ -39,7 +39,7 @@
     {
       "fixture": "report-two-column",
       "tool": "pdf-to-text",
-      "ms": 950,
+      "ms": 937,
       "bytes": 1187,
       "consoleErrors": [],
       "scores": {
@@ -62,7 +62,7 @@
     {
       "fixture": "invoice-ruled",
       "tool": "pdf-to-text",
-      "ms": 954,
+      "ms": 951,
       "bytes": 572,
       "consoleErrors": [],
       "scores": {
@@ -85,7 +85,7 @@
     {
       "fixture": "table-borderless",
       "tool": "pdf-to-text",
-      "ms": 958,
+      "ms": 936,
       "bytes": 587,
       "consoleErrors": [],
       "scores": {
@@ -108,7 +108,7 @@
     {
       "fixture": "styles-inline",
       "tool": "pdf-to-text",
-      "ms": 1002,
+      "ms": 941,
       "bytes": 631,
       "consoleErrors": [],
       "scores": {
@@ -131,7 +131,7 @@
     {
       "fixture": "figures",
       "tool": "pdf-to-text",
-      "ms": 941,
+      "ms": 937,
       "bytes": 354,
       "consoleErrors": [],
       "scores": {
@@ -154,7 +154,7 @@
     {
       "fixture": "form-fields",
       "tool": "pdf-to-text",
-      "ms": 950,
+      "ms": 951,
       "bytes": 522,
       "consoleErrors": [],
       "scores": {
@@ -177,7 +177,7 @@
     {
       "fixture": "long-report",
       "tool": "pdf-to-text",
-      "ms": 953,
+      "ms": 960,
       "bytes": 3498,
       "consoleErrors": [],
       "scores": {
@@ -200,7 +200,7 @@
     {
       "fixture": "scan-basic",
       "tool": "pdf-to-text",
-      "ms": 3012,
+      "ms": 2995,
       "bytes": 434,
       "consoleErrors": [],
       "scores": {
@@ -223,8 +223,8 @@
     {
       "fixture": "letter-simple",
       "tool": "pdf-to-word",
-      "ms": 945,
-      "bytes": 10602,
+      "ms": 935,
+      "bytes": 10603,
       "consoleErrors": [],
       "scores": {
         "recall": 1,
@@ -265,7 +265,7 @@
     {
       "fixture": "report-two-column",
       "tool": "pdf-to-word",
-      "ms": 949,
+      "ms": 937,
       "bytes": 10580,
       "consoleErrors": [],
       "scores": {
@@ -307,8 +307,8 @@
     {
       "fixture": "invoice-ruled",
       "tool": "pdf-to-word",
-      "ms": 932,
-      "bytes": 10610,
+      "ms": 960,
+      "bytes": 10608,
       "consoleErrors": [],
       "scores": {
         "recall": 1,
@@ -349,7 +349,7 @@
     {
       "fixture": "table-borderless",
       "tool": "pdf-to-word",
-      "ms": 941,
+      "ms": 958,
       "bytes": 10619,
       "consoleErrors": [],
       "scores": {
@@ -391,8 +391,8 @@
     {
       "fixture": "styles-inline",
       "tool": "pdf-to-word",
-      "ms": 933,
-      "bytes": 10319,
+      "ms": 939,
+      "bytes": 10317,
       "consoleErrors": [],
       "scores": {
         "recall": 1,
@@ -420,7 +420,7 @@
         },
         "styles": {
           "boldExpected": 0.12333965844402277,
-          "boldFound": 0.12333965844402277,
+          "boldFound": 0.15749525616698293,
           "italicExpected": 0.06072106261859583,
           "italicFound": 0.06261859582542695
         },
@@ -433,7 +433,7 @@
     {
       "fixture": "figures",
       "tool": "pdf-to-word",
-      "ms": 956,
+      "ms": 983,
       "bytes": 19376,
       "consoleErrors": [],
       "scores": {
@@ -475,8 +475,8 @@
     {
       "fixture": "form-fields",
       "tool": "pdf-to-word",
-      "ms": 945,
-      "bytes": 10540,
+      "ms": 966,
+      "bytes": 10544,
       "consoleErrors": [],
       "scores": {
         "recall": 1,
@@ -517,8 +517,8 @@
     {
       "fixture": "long-report",
       "tool": "pdf-to-word",
-      "ms": 984,
-      "bytes": 10484,
+      "ms": 968,
+      "bytes": 10482,
       "consoleErrors": [],
       "scores": {
         "recall": 1,
@@ -559,8 +559,8 @@
     {
       "fixture": "scan-basic",
       "tool": "pdf-to-word",
-      "ms": 3011,
-      "bytes": 10127,
+      "ms": 5104,
+      "bytes": 10126,
       "consoleErrors": [],
       "scores": {
         "recall": 1,
@@ -623,7 +623,7 @@
     {
       "fixture": "invoice-ruled",
       "tool": "pdf-to-excel",
-      "ms": 932,
+      "ms": 947,
       "bytes": 2494,
       "consoleErrors": [],
       "scores": {
@@ -685,7 +685,7 @@
     {
       "fixture": "form-fields",
       "tool": "pdf-to-excel",
-      "ms": 957,
+      "ms": 949,
       "bytes": 2462,
       "consoleErrors": [],
       "scores": {
@@ -727,7 +727,7 @@
     {
       "fixture": "letter-simple",
       "tool": "pdf-to-ppt",
-      "ms": 956,
+      "ms": 954,
       "bytes": 275019,
       "consoleErrors": [],
       "scores": {
@@ -744,7 +744,7 @@
     {
       "fixture": "report-two-column",
       "tool": "pdf-to-ppt",
-      "ms": 935,
+      "ms": 938,
       "bytes": 289736,
       "consoleErrors": [],
       "scores": {
@@ -778,7 +778,7 @@
     {
       "fixture": "table-borderless",
       "tool": "pdf-to-ppt",
-      "ms": 938,
+      "ms": 961,
       "bytes": 172755,
       "consoleErrors": [],
       "scores": {
@@ -795,7 +795,7 @@
     {
       "fixture": "styles-inline",
       "tool": "pdf-to-ppt",
-      "ms": 937,
+      "ms": 965,
       "bytes": 195964,
       "consoleErrors": [],
       "scores": {
@@ -812,7 +812,7 @@
     {
       "fixture": "figures",
       "tool": "pdf-to-ppt",
-      "ms": 931,
+      "ms": 933,
       "bytes": 169442,
       "consoleErrors": [],
       "scores": {
@@ -829,7 +829,7 @@
     {
       "fixture": "form-fields",
       "tool": "pdf-to-ppt",
-      "ms": 951,
+      "ms": 936,
       "bytes": 180960,
       "consoleErrors": [],
       "scores": {
@@ -846,7 +846,7 @@
     {
       "fixture": "long-report",
       "tool": "pdf-to-ppt",
-      "ms": 1494,
+      "ms": 1533,
       "bytes": 911735,
       "consoleErrors": [],
       "scores": {
@@ -863,7 +863,7 @@
     {
       "fixture": "scan-basic",
       "tool": "pdf-to-ppt",
-      "ms": 2966,
+      "ms": 2972,
       "bytes": 143950,
       "consoleErrors": [],
       "scores": {
@@ -880,7 +880,7 @@
     {
       "fixture": "letter-simple",
       "tool": "pdf-to-jpg",
-      "ms": 542,
+      "ms": 433,
       "bytes": 189921,
       "consoleErrors": [],
       "scores": {
@@ -910,7 +910,7 @@
     {
       "fixture": "report-two-column",
       "tool": "pdf-to-jpg",
-      "ms": 491,
+      "ms": 455,
       "bytes": 206119,
       "consoleErrors": [],
       "scores": {
@@ -940,7 +940,7 @@
     {
       "fixture": "invoice-ruled",
       "tool": "pdf-to-jpg",
-      "ms": 443,
+      "ms": 451,
       "bytes": 103947,
       "consoleErrors": [],
       "scores": {
@@ -970,7 +970,7 @@
     {
       "fixture": "table-borderless",
       "tool": "pdf-to-jpg",
-      "ms": 454,
+      "ms": 438,
       "bytes": 99177,
       "consoleErrors": [],
       "scores": {
@@ -1000,7 +1000,7 @@
     {
       "fixture": "styles-inline",
       "tool": "pdf-to-jpg",
-      "ms": 450,
+      "ms": 438,
       "bytes": 118124,
       "consoleErrors": [],
       "scores": {
@@ -1030,7 +1030,7 @@
     {
       "fixture": "figures",
       "tool": "pdf-to-jpg",
-      "ms": 429,
+      "ms": 440,
       "bytes": 80239,
       "consoleErrors": [],
       "scores": {
@@ -1060,7 +1060,7 @@
     {
       "fixture": "form-fields",
       "tool": "pdf-to-jpg",
-      "ms": 467,
+      "ms": 449,
       "bytes": 95608,
       "consoleErrors": [],
       "scores": {
@@ -1090,7 +1090,7 @@
     {
       "fixture": "long-report",
       "tool": "pdf-to-jpg",
-      "ms": 968,
+      "ms": 970,
       "bytes": 642963,
       "consoleErrors": [],
       "scores": {
@@ -1150,7 +1150,7 @@
     {
       "fixture": "scan-basic",
       "tool": "pdf-to-jpg",
-      "ms": 457,
+      "ms": 492,
       "bytes": 70870,
       "consoleErrors": [],
       "scores": {
@@ -1188,7 +1188,7 @@
       "f1": 1,
       "order": 1,
       "join": 1,
-      "medianMs": 954
+      "medianMs": 951
     },
     "pdf-to-word": {
       "runs": 9,
@@ -1199,7 +1199,7 @@
       "f1": 1,
       "order": 1,
       "join": 1,
-      "medianMs": 945
+      "medianMs": 960
     },
     "pdf-to-excel": {
       "runs": 3,
@@ -1210,7 +1210,7 @@
       "f1": null,
       "order": null,
       "join": null,
-      "medianMs": 945
+      "medianMs": 947
     },
     "pdf-to-ppt": {
       "runs": 9,
@@ -1221,7 +1221,7 @@
       "f1": null,
       "order": null,
       "join": null,
-      "medianMs": 951
+      "medianMs": 954
     },
     "pdf-to-jpg": {
       "runs": 9,
@@ -1232,7 +1232,7 @@
       "f1": null,
       "order": null,
       "join": null,
-      "medianMs": 457
+      "medianMs": 449
     }
   }
 }

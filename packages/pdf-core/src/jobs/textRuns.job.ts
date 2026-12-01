@@ -159,9 +159,11 @@ export const textRunsJob: JobDefinition<TextRunsInput, TextRunsOutput> = {
                 averageConfidence: layer.averageConfidence,
                 skippedPages: layer.skippedPages.length,
               };
-            } catch {
+            } catch (error) {
               // OCR is an enhancement. If the host has no engine, the converter
-              // still runs on the pages that do have text.
+              // still runs on the pages that do have text — unless the caller
+              // cancelled, which must propagate.
+              if (ctx.signal.aborted) throw error;
             }
           } else {
             ocr = { pages: [], averageConfidence: 0, skippedPages: 0, capped: true };
