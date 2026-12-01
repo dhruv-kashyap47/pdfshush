@@ -43,6 +43,7 @@ export function PdfToImagesTool() {
   const [rangeText, setRangeText] = useState('');
   const [rangeError, setRangeError] = useState<string | null>(null);
   const [format, setFormat] = useState<'jpg' | 'png'>('jpg');
+  const [quality, setQuality] = useState(90);
   const [width, setWidth] = useState('1600');
   const [previews, setPreviews] = useState<string[]>([]);
   const urlsRef = useRef<string[]>([]);
@@ -149,6 +150,7 @@ export function PdfToImagesTool() {
         // The job's ImageFormat is 'png' | 'jpeg'; the UI says 'jpg'.
         format: format === 'png' ? 'png' : 'jpeg',
         targetWidthPx: targetWidth,
+        ...(format === 'jpg' ? { quality: quality / 100 } : {}),
         ...(pageIndexes ? { pageIndexes } : {}),
       },
       { timeoutMs: timeoutForPageCount(effectivePages) },
@@ -341,6 +343,22 @@ export function PdfToImagesTool() {
                 </button>
               </div>
             </div>
+            {format === 'jpg' && (
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">Quality</span>
+                <input
+                  type="range"
+                  min={60}
+                  max={100}
+                  step={5}
+                  value={quality}
+                  onChange={(event) => setQuality(Number(event.target.value))}
+                  aria-label="JPG quality"
+                  className="w-28 accent-primary"
+                />
+                <span className="w-9 text-right text-sm tabular-nums">{quality}%</span>
+              </div>
+            )}
             <Button size="lg" disabled={busy} onClick={() => void runRender()}>
               {renderRunner.state.status === 'running' ? (
                 <>

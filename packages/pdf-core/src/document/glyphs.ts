@@ -46,6 +46,12 @@ export interface GlyphExtractionOptions {
   mapPoint?: (point: Point) => Point;
   /** Smallest confidence assigned to an intra-item glyph. */
   glyphConfidence?: number;
+  /**
+   * Real faces from the PDF resource dictionary, keyed by pdf.js font id. When
+   * present they override the generic family pdf.js reports, which is the only
+   * way bold and italic survive into the layout model.
+   */
+  fontInfo?: ReadonlyMap<string, import('../render/fontNames.js').PdfFontInfo>;
 }
 
 /** One Unicode code point. Hoisted so the loop does not rebuild a RegExp per glyph. */
@@ -182,17 +188,20 @@ export function typographyFromStyle(
   fontSize: number,
   rotationDeg: number,
   itemDirection: string | undefined,
+  fontInfo?: import('../render/fontNames.js').PdfFontInfo,
 ): TextTypography {
-  const familySource = style?.fontFamily ?? fontName;
+  const familySource = fontInfo?.baseFont ?? style?.fontFamily ?? fontName;
   const { family, label } = normalizeFontFamily(familySource);
   const weightText = `${style?.fontWeight ?? ''} ${style?.fontFamily ?? ''} ${fontName ?? ''}`;
   const numericWeight = Number(style?.fontWeight);
   const signals = fontNameSignals(`${style?.fontFamily ?? ''} ${fontName ?? ''} ${style?.fontStyle ?? ''}`);
   const bold =
+    Boolean(fontInfo?.bold) ||
     signals.bold ||
     /bold|black|heavy|semibold|demi/i.test(weightText) ||
     (Number.isFinite(numericWeight) && numericWeight >= 600);
   const italic =
+    Boolean(fontInfo?.italic) ||
     signals.italic ||
     /italic|oblique/i.test(`${style?.fontStyle ?? ''} ${style?.fontFamily ?? ''} ${fontName ?? ''}`);
   const direction: TextDirection =
@@ -262,7 +271,14 @@ export function glyphsFromTextItems(
     // horizontal line on a /Rotate 90 page is painted top-to-bottom).
     const matrixDeg = matrixRotation([a, b, c, d, e, f]);
     const rotationDeg = normalizeAngle(geometry.rotation - matrixDeg);
-    const typography = typographyFromStyle(style, item.fontName, fontSize, rotationDeg, item.dir);
+    const typography = typographyFromStyle(
+      style,
+      item.fontName,
+      fontSize,
+      rotationDeg,
+      item.dir,
+      item.fontName ? options.fontInfo?.get(item.fontName) : undefined,
+    );
 
     const chars = Array.from(item.str);
     const weights = chars.map(charAdvanceWeight);

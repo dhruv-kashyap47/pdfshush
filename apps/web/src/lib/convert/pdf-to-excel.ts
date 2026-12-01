@@ -59,7 +59,7 @@ export async function convertPdfToExcel(
   const text = await jobPool.run<TextRunsOutput>(
     'text-runs',
     [{ ...file, data: new Uint8Array(file.data) }],
-    { includeLayout: true },
+    { includeLayout: true, autoOcr: true },
     { timeoutMs: 5 * 60_000, ...(signal ? { signal } : {}), ...(onProgress ? { onProgress } : {}) },
   );
   const layouts: PageLayout[] = text.layouts ?? [];
@@ -73,6 +73,15 @@ export async function convertPdfToExcel(
   onProgress?.({ phase: 'Clustering rows and columns', ratio: 0.55 });
   const tables = tablesFromLayouts(layouts);
   const warnings: string[] = [];
+  if (text.ocr?.capped) {
+    warnings.push(
+      'More than 25 pages had no text layer. Run OCR first, then convert, so the automatic pass cannot stall the tab.',
+    );
+  } else if (text.ocr && text.ocr.pages.length > 0) {
+    warnings.push(
+      `Page${text.ocr.pages.length === 1 ? '' : 's'} ${text.ocr.pages.join(', ')} had no text layer; OCR added one automatically at ${Math.round(text.ocr.averageConfidence)}% confidence. Check those cells.`,
+    );
+  }
 
   if (tables.length === 0) {
     warnings.push(

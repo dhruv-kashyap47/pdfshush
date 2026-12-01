@@ -1,0 +1,1238 @@
+{
+  "generatedAt": "2026-12-01T07:58:54.437Z",
+  "base": "http://127.0.0.1:5173",
+  "fixtures": [
+    "letter-simple",
+    "report-two-column",
+    "invoice-ruled",
+    "table-borderless",
+    "styles-inline",
+    "figures",
+    "form-fields",
+    "long-report",
+    "scan-basic"
+  ],
+  "results": [
+    {
+      "fixture": "letter-simple",
+      "tool": "pdf-to-text",
+      "ms": 1028,
+      "bytes": 1036,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": 1,
+          "anchored": 10
+        },
+        "join": {
+          "score": 1,
+          "joined": 4,
+          "eligible": 4
+        },
+        "characters": 1036,
+        "lines": 19
+      }
+    },
+    {
+      "fixture": "report-two-column",
+      "tool": "pdf-to-text",
+      "ms": 950,
+      "bytes": 1187,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": 1,
+          "anchored": 7
+        },
+        "join": {
+          "score": 1,
+          "joined": 6,
+          "eligible": 6
+        },
+        "characters": 1187,
+        "lines": 17
+      }
+    },
+    {
+      "fixture": "invoice-ruled",
+      "tool": "pdf-to-text",
+      "ms": 954,
+      "bytes": 572,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": 1,
+          "anchored": 6
+        },
+        "join": {
+          "score": 1,
+          "joined": 3,
+          "eligible": 3
+        },
+        "characters": 572,
+        "lines": 53
+      }
+    },
+    {
+      "fixture": "table-borderless",
+      "tool": "pdf-to-text",
+      "ms": 958,
+      "bytes": 587,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": 1,
+          "anchored": 3
+        },
+        "join": {
+          "score": 1,
+          "joined": 2,
+          "eligible": 2
+        },
+        "characters": 587,
+        "lines": 75
+      }
+    },
+    {
+      "fixture": "styles-inline",
+      "tool": "pdf-to-text",
+      "ms": 1002,
+      "bytes": 631,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": 1,
+          "anchored": 4
+        },
+        "join": {
+          "score": 1,
+          "joined": 3,
+          "eligible": 3
+        },
+        "characters": 631,
+        "lines": 7
+      }
+    },
+    {
+      "fixture": "figures",
+      "tool": "pdf-to-text",
+      "ms": 941,
+      "bytes": 354,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": 1,
+          "anchored": 4
+        },
+        "join": {
+          "score": 1,
+          "joined": 2,
+          "eligible": 2
+        },
+        "characters": 354,
+        "lines": 9
+      }
+    },
+    {
+      "fixture": "form-fields",
+      "tool": "pdf-to-text",
+      "ms": 950,
+      "bytes": 522,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": 1,
+          "anchored": 12
+        },
+        "join": {
+          "score": 1,
+          "joined": 2,
+          "eligible": 2
+        },
+        "characters": 522,
+        "lines": 37
+      }
+    },
+    {
+      "fixture": "long-report",
+      "tool": "pdf-to-text",
+      "ms": 953,
+      "bytes": 3498,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": 1,
+          "anchored": 24
+        },
+        "join": {
+          "score": 1,
+          "joined": 18,
+          "eligible": 18
+        },
+        "characters": 3498,
+        "lines": 47
+      }
+    },
+    {
+      "fixture": "scan-basic",
+      "tool": "pdf-to-text",
+      "ms": 3012,
+      "bytes": 434,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": null,
+          "anchored": 0
+        },
+        "join": {
+          "score": null,
+          "joined": 0,
+          "eligible": 0
+        },
+        "characters": 434,
+        "lines": 9
+      }
+    },
+    {
+      "fixture": "letter-simple",
+      "tool": "pdf-to-word",
+      "ms": 945,
+      "bytes": 10602,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": 1,
+          "anchored": 10
+        },
+        "join": {
+          "score": 1,
+          "joined": 4,
+          "eligible": 4
+        },
+        "characters": 1027,
+        "lines": 10,
+        "headings": {
+          "found": 2,
+          "expected": 2
+        },
+        "tables": {
+          "found": 0,
+          "expected": 0,
+          "cellAccuracy": null
+        },
+        "styles": {
+          "boldExpected": 0.0568445475638051,
+          "boldFound": 0.0568445475638051,
+          "italicExpected": 0,
+          "italicFound": 0
+        },
+        "images": {
+          "found": 0,
+          "expected": 0
+        }
+      }
+    },
+    {
+      "fixture": "report-two-column",
+      "tool": "pdf-to-word",
+      "ms": 949,
+      "bytes": 10580,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": 1,
+          "anchored": 7
+        },
+        "join": {
+          "score": 1,
+          "joined": 6,
+          "eligible": 6
+        },
+        "characters": 1179,
+        "lines": 9,
+        "headings": {
+          "found": 3,
+          "expected": 3
+        },
+        "tables": {
+          "found": 0,
+          "expected": 0,
+          "cellAccuracy": null
+        },
+        "styles": {
+          "boldExpected": 0.04994903160040775,
+          "boldFound": 0.04994903160040775,
+          "italicExpected": 0,
+          "italicFound": 0
+        },
+        "images": {
+          "found": 0,
+          "expected": 0
+        }
+      }
+    },
+    {
+      "fixture": "invoice-ruled",
+      "tool": "pdf-to-word",
+      "ms": 932,
+      "bytes": 10610,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": 1,
+          "anchored": 6
+        },
+        "join": {
+          "score": 1,
+          "joined": 3,
+          "eligible": 3
+        },
+        "characters": 546,
+        "lines": 27,
+        "headings": {
+          "found": 1,
+          "expected": 1
+        },
+        "tables": {
+          "found": 1,
+          "expected": 1,
+          "cellAccuracy": 1
+        },
+        "styles": {
+          "boldExpected": 0.07746478873239436,
+          "boldFound": 0.10675381263616558,
+          "italicExpected": 0,
+          "italicFound": 0
+        },
+        "images": {
+          "found": 0,
+          "expected": 0
+        }
+      }
+    },
+    {
+      "fixture": "table-borderless",
+      "tool": "pdf-to-word",
+      "ms": 941,
+      "bytes": 10619,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": 1,
+          "anchored": 3
+        },
+        "join": {
+          "score": 1,
+          "joined": 2,
+          "eligible": 2
+        },
+        "characters": 551,
+        "lines": 39,
+        "headings": {
+          "found": 1,
+          "expected": 1
+        },
+        "tables": {
+          "found": 1,
+          "expected": 1,
+          "cellAccuracy": 1
+        },
+        "styles": {
+          "boldExpected": 0.0730593607305936,
+          "boldFound": 0.22826086956521738,
+          "italicExpected": 0,
+          "italicFound": 0
+        },
+        "images": {
+          "found": 0,
+          "expected": 0
+        }
+      }
+    },
+    {
+      "fixture": "styles-inline",
+      "tool": "pdf-to-word",
+      "ms": 933,
+      "bytes": 10319,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": 1,
+          "anchored": 4
+        },
+        "join": {
+          "score": 1,
+          "joined": 3,
+          "eligible": 3
+        },
+        "characters": 628,
+        "lines": 4,
+        "headings": {
+          "found": 1,
+          "expected": 1
+        },
+        "tables": {
+          "found": 0,
+          "expected": 0,
+          "cellAccuracy": null
+        },
+        "styles": {
+          "boldExpected": 0.12333965844402277,
+          "boldFound": 0.12333965844402277,
+          "italicExpected": 0.06072106261859583,
+          "italicFound": 0.06261859582542695
+        },
+        "images": {
+          "found": 0,
+          "expected": 0
+        }
+      }
+    },
+    {
+      "fixture": "figures",
+      "tool": "pdf-to-word",
+      "ms": 956,
+      "bytes": 19376,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": 1,
+          "anchored": 4
+        },
+        "join": {
+          "score": 1,
+          "joined": 2,
+          "eligible": 2
+        },
+        "characters": 352,
+        "lines": 7,
+        "headings": {
+          "found": 1,
+          "expected": 1
+        },
+        "tables": {
+          "found": 0,
+          "expected": 0,
+          "cellAccuracy": null
+        },
+        "styles": {
+          "boldExpected": 0.057432432432432436,
+          "boldFound": 0.057432432432432436,
+          "italicExpected": 0,
+          "italicFound": 0
+        },
+        "images": {
+          "found": 2,
+          "expected": 2
+        }
+      }
+    },
+    {
+      "fixture": "form-fields",
+      "tool": "pdf-to-word",
+      "ms": 945,
+      "bytes": 10540,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": 1,
+          "anchored": 12
+        },
+        "join": {
+          "score": 1,
+          "joined": 2,
+          "eligible": 2
+        },
+        "characters": 504,
+        "lines": 19,
+        "headings": {
+          "found": 1,
+          "expected": 1
+        },
+        "tables": {
+          "found": 1,
+          "expected": 0,
+          "cellAccuracy": null
+        },
+        "styles": {
+          "boldExpected": 0.04941176470588235,
+          "boldFound": 0.0988235294117647,
+          "italicExpected": 0,
+          "italicFound": 0
+        },
+        "images": {
+          "found": 0,
+          "expected": 0
+        }
+      }
+    },
+    {
+      "fixture": "long-report",
+      "tool": "pdf-to-word",
+      "ms": 984,
+      "bytes": 10484,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": 1,
+          "anchored": 24
+        },
+        "join": {
+          "score": 1,
+          "joined": 18,
+          "eligible": 18
+        },
+        "characters": 3475,
+        "lines": 24,
+        "headings": {
+          "found": 6,
+          "expected": 6
+        },
+        "tables": {
+          "found": 0,
+          "expected": 0,
+          "cellAccuracy": null
+        },
+        "styles": {
+          "boldExpected": 0.048503611971104234,
+          "boldFound": 0.048503611971104234,
+          "italicExpected": 0,
+          "italicFound": 0
+        },
+        "images": {
+          "found": 0,
+          "expected": 0
+        }
+      }
+    },
+    {
+      "fixture": "scan-basic",
+      "tool": "pdf-to-word",
+      "ms": 3011,
+      "bytes": 10127,
+      "consoleErrors": [],
+      "scores": {
+        "recall": 1,
+        "precision": 1,
+        "f1": 1,
+        "order": {
+          "score": null,
+          "anchored": 0
+        },
+        "join": {
+          "score": null,
+          "joined": 0,
+          "eligible": 0
+        },
+        "characters": 430,
+        "lines": 5,
+        "headings": {
+          "found": 3,
+          "expected": 0
+        },
+        "tables": {
+          "found": 0,
+          "expected": 0,
+          "cellAccuracy": null
+        },
+        "styles": {
+          "boldExpected": 0,
+          "boldFound": 0.06685236768802229,
+          "italicExpected": 0,
+          "italicFound": 0
+        },
+        "images": {
+          "found": 0,
+          "expected": 0
+        }
+      }
+    },
+    {
+      "fixture": "letter-simple",
+      "tool": "pdf-to-excel",
+      "ms": null,
+      "bytes": 0,
+      "consoleErrors": [],
+      "scores": {
+        "skipped": true,
+        "reason": "no tables in source"
+      }
+    },
+    {
+      "fixture": "report-two-column",
+      "tool": "pdf-to-excel",
+      "ms": null,
+      "bytes": 0,
+      "consoleErrors": [],
+      "scores": {
+        "skipped": true,
+        "reason": "no tables in source"
+      }
+    },
+    {
+      "fixture": "invoice-ruled",
+      "tool": "pdf-to-excel",
+      "ms": 932,
+      "bytes": 2494,
+      "consoleErrors": [],
+      "scores": {
+        "tables": {
+          "found": 1,
+          "expected": 1
+        },
+        "cellAccuracy": 1,
+        "numeric": {
+          "accuracy": 1,
+          "matched": 15,
+          "expected": 15
+        },
+        "merges": 0
+      }
+    },
+    {
+      "fixture": "table-borderless",
+      "tool": "pdf-to-excel",
+      "ms": 945,
+      "bytes": 2680,
+      "consoleErrors": [],
+      "scores": {
+        "tables": {
+          "found": 1,
+          "expected": 1
+        },
+        "cellAccuracy": 1,
+        "numeric": {
+          "accuracy": 1,
+          "matched": 6,
+          "expected": 6
+        },
+        "merges": 1
+      }
+    },
+    {
+      "fixture": "styles-inline",
+      "tool": "pdf-to-excel",
+      "ms": null,
+      "bytes": 0,
+      "consoleErrors": [],
+      "scores": {
+        "skipped": true,
+        "reason": "no tables in source"
+      }
+    },
+    {
+      "fixture": "figures",
+      "tool": "pdf-to-excel",
+      "ms": null,
+      "bytes": 0,
+      "consoleErrors": [],
+      "scores": {
+        "skipped": true,
+        "reason": "no tables in source"
+      }
+    },
+    {
+      "fixture": "form-fields",
+      "tool": "pdf-to-excel",
+      "ms": 957,
+      "bytes": 2462,
+      "consoleErrors": [],
+      "scores": {
+        "tables": {
+          "found": 1,
+          "expected": 0
+        },
+        "cellAccuracy": null,
+        "numeric": {
+          "accuracy": null,
+          "matched": 0,
+          "expected": 0
+        },
+        "merges": 0
+      }
+    },
+    {
+      "fixture": "long-report",
+      "tool": "pdf-to-excel",
+      "ms": null,
+      "bytes": 0,
+      "consoleErrors": [],
+      "scores": {
+        "skipped": true,
+        "reason": "no tables in source"
+      }
+    },
+    {
+      "fixture": "scan-basic",
+      "tool": "pdf-to-excel",
+      "ms": null,
+      "bytes": 0,
+      "consoleErrors": [],
+      "scores": {
+        "skipped": true,
+        "reason": "no tables in source"
+      }
+    },
+    {
+      "fixture": "letter-simple",
+      "tool": "pdf-to-ppt",
+      "ms": 956,
+      "bytes": 275019,
+      "consoleErrors": [],
+      "scores": {
+        "slides": {
+          "found": 1,
+          "expected": 1
+        },
+        "editableRecall": 1,
+        "editableCharacters": 862,
+        "truthCharacters": 862,
+        "pictures": 1
+      }
+    },
+    {
+      "fixture": "report-two-column",
+      "tool": "pdf-to-ppt",
+      "ms": 935,
+      "bytes": 289736,
+      "consoleErrors": [],
+      "scores": {
+        "slides": {
+          "found": 1,
+          "expected": 1
+        },
+        "editableRecall": 1,
+        "editableCharacters": 981,
+        "truthCharacters": 981,
+        "pictures": 1
+      }
+    },
+    {
+      "fixture": "invoice-ruled",
+      "tool": "pdf-to-ppt",
+      "ms": 953,
+      "bytes": 194479,
+      "consoleErrors": [],
+      "scores": {
+        "slides": {
+          "found": 1,
+          "expected": 1
+        },
+        "editableRecall": 0.5523809523809524,
+        "editableCharacters": 284,
+        "truthCharacters": 459,
+        "pictures": 1
+      }
+    },
+    {
+      "fixture": "table-borderless",
+      "tool": "pdf-to-ppt",
+      "ms": 938,
+      "bytes": 172755,
+      "consoleErrors": [],
+      "scores": {
+        "slides": {
+          "found": 1,
+          "expected": 1
+        },
+        "editableRecall": 0.4077669902912621,
+        "editableCharacters": 219,
+        "truthCharacters": 460,
+        "pictures": 1
+      }
+    },
+    {
+      "fixture": "styles-inline",
+      "tool": "pdf-to-ppt",
+      "ms": 937,
+      "bytes": 195964,
+      "consoleErrors": [],
+      "scores": {
+        "slides": {
+          "found": 1,
+          "expected": 1
+        },
+        "editableRecall": 1,
+        "editableCharacters": 527,
+        "truthCharacters": 527,
+        "pictures": 1
+      }
+    },
+    {
+      "fixture": "figures",
+      "tool": "pdf-to-ppt",
+      "ms": 931,
+      "bytes": 169442,
+      "consoleErrors": [],
+      "scores": {
+        "slides": {
+          "found": 1,
+          "expected": 1
+        },
+        "editableRecall": 1,
+        "editableCharacters": 296,
+        "truthCharacters": 296,
+        "pictures": 1
+      }
+    },
+    {
+      "fixture": "form-fields",
+      "tool": "pdf-to-ppt",
+      "ms": 951,
+      "bytes": 180960,
+      "consoleErrors": [],
+      "scores": {
+        "slides": {
+          "found": 1,
+          "expected": 1
+        },
+        "editableRecall": 0.5975609756097561,
+        "editableCharacters": 247,
+        "truthCharacters": 425,
+        "pictures": 1
+      }
+    },
+    {
+      "fixture": "long-report",
+      "tool": "pdf-to-ppt",
+      "ms": 1494,
+      "bytes": 911735,
+      "consoleErrors": [],
+      "scores": {
+        "slides": {
+          "found": 6,
+          "expected": 6
+        },
+        "editableRecall": 1,
+        "editableCharacters": 2907,
+        "truthCharacters": 2907,
+        "pictures": 6
+      }
+    },
+    {
+      "fixture": "scan-basic",
+      "tool": "pdf-to-ppt",
+      "ms": 2966,
+      "bytes": 143950,
+      "consoleErrors": [],
+      "scores": {
+        "slides": {
+          "found": 1,
+          "expected": 1
+        },
+        "editableRecall": 1,
+        "editableCharacters": 359,
+        "truthCharacters": 359,
+        "pictures": 1
+      }
+    },
+    {
+      "fixture": "letter-simple",
+      "tool": "pdf-to-jpg",
+      "ms": 542,
+      "bytes": 189921,
+      "consoleErrors": [],
+      "scores": {
+        "count": {
+          "found": 1,
+          "expected": 1
+        },
+        "width": {
+          "requested": 1600,
+          "ok": 1,
+          "total": 1
+        },
+        "aspect": {
+          "ok": 1,
+          "total": 1
+        },
+        "files": [
+          {
+            "name": "letter-simple-1.jpg",
+            "bytes": 216420,
+            "width": 1600,
+            "height": 2264
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "report-two-column",
+      "tool": "pdf-to-jpg",
+      "ms": 491,
+      "bytes": 206119,
+      "consoleErrors": [],
+      "scores": {
+        "count": {
+          "found": 1,
+          "expected": 1
+        },
+        "width": {
+          "requested": 1600,
+          "ok": 1,
+          "total": 1
+        },
+        "aspect": {
+          "ok": 1,
+          "total": 1
+        },
+        "files": [
+          {
+            "name": "report-two-column-1.jpg",
+            "bytes": 232241,
+            "width": 1600,
+            "height": 2264
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "invoice-ruled",
+      "tool": "pdf-to-jpg",
+      "ms": 443,
+      "bytes": 103947,
+      "consoleErrors": [],
+      "scores": {
+        "count": {
+          "found": 1,
+          "expected": 1
+        },
+        "width": {
+          "requested": 1600,
+          "ok": 1,
+          "total": 1
+        },
+        "aspect": {
+          "ok": 1,
+          "total": 1
+        },
+        "files": [
+          {
+            "name": "invoice-ruled-1.jpg",
+            "bytes": 145407,
+            "width": 1600,
+            "height": 2070
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "table-borderless",
+      "tool": "pdf-to-jpg",
+      "ms": 454,
+      "bytes": 99177,
+      "consoleErrors": [],
+      "scores": {
+        "count": {
+          "found": 1,
+          "expected": 1
+        },
+        "width": {
+          "requested": 1600,
+          "ok": 1,
+          "total": 1
+        },
+        "aspect": {
+          "ok": 1,
+          "total": 1
+        },
+        "files": [
+          {
+            "name": "table-borderless-1.jpg",
+            "bytes": 123755,
+            "width": 1600,
+            "height": 2070
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "styles-inline",
+      "tool": "pdf-to-jpg",
+      "ms": 450,
+      "bytes": 118124,
+      "consoleErrors": [],
+      "scores": {
+        "count": {
+          "found": 1,
+          "expected": 1
+        },
+        "width": {
+          "requested": 1600,
+          "ok": 1,
+          "total": 1
+        },
+        "aspect": {
+          "ok": 1,
+          "total": 1
+        },
+        "files": [
+          {
+            "name": "styles-inline-1.jpg",
+            "bytes": 145340,
+            "width": 1600,
+            "height": 2264
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "figures",
+      "tool": "pdf-to-jpg",
+      "ms": 429,
+      "bytes": 80239,
+      "consoleErrors": [],
+      "scores": {
+        "count": {
+          "found": 1,
+          "expected": 1
+        },
+        "width": {
+          "requested": 1600,
+          "ok": 1,
+          "total": 1
+        },
+        "aspect": {
+          "ok": 1,
+          "total": 1
+        },
+        "files": [
+          {
+            "name": "figures-1.jpg",
+            "bytes": 117842,
+            "width": 1600,
+            "height": 2264
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "form-fields",
+      "tool": "pdf-to-jpg",
+      "ms": 467,
+      "bytes": 95608,
+      "consoleErrors": [],
+      "scores": {
+        "count": {
+          "found": 1,
+          "expected": 1
+        },
+        "width": {
+          "requested": 1600,
+          "ok": 1,
+          "total": 1
+        },
+        "aspect": {
+          "ok": 1,
+          "total": 1
+        },
+        "files": [
+          {
+            "name": "form-fields-1.jpg",
+            "bytes": 131930,
+            "width": 1600,
+            "height": 2070
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "long-report",
+      "tool": "pdf-to-jpg",
+      "ms": 968,
+      "bytes": 642963,
+      "consoleErrors": [],
+      "scores": {
+        "count": {
+          "found": 6,
+          "expected": 6
+        },
+        "width": {
+          "requested": 1600,
+          "ok": 6,
+          "total": 6
+        },
+        "aspect": {
+          "ok": 6,
+          "total": 6
+        },
+        "files": [
+          {
+            "name": "long-report-1.jpg",
+            "bytes": 134037,
+            "width": 1600,
+            "height": 2264
+          },
+          {
+            "name": "long-report-2.jpg",
+            "bytes": 134569,
+            "width": 1600,
+            "height": 2264
+          },
+          {
+            "name": "long-report-3.jpg",
+            "bytes": 134673,
+            "width": 1600,
+            "height": 2264
+          },
+          {
+            "name": "long-report-4.jpg",
+            "bytes": 134611,
+            "width": 1600,
+            "height": 2264
+          },
+          {
+            "name": "long-report-5.jpg",
+            "bytes": 134688,
+            "width": 1600,
+            "height": 2264
+          },
+          {
+            "name": "long-report-6.jpg",
+            "bytes": 134735,
+            "width": 1600,
+            "height": 2264
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "scan-basic",
+      "tool": "pdf-to-jpg",
+      "ms": 457,
+      "bytes": 70870,
+      "consoleErrors": [],
+      "scores": {
+        "count": {
+          "found": 1,
+          "expected": 1
+        },
+        "width": {
+          "requested": 1600,
+          "ok": 1,
+          "total": 1
+        },
+        "aspect": {
+          "ok": 1,
+          "total": 1
+        },
+        "files": [
+          {
+            "name": "scan-basic-1.jpg",
+            "bytes": 92405,
+            "width": 1600,
+            "height": 2262
+          }
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "pdf-to-text": {
+      "runs": 9,
+      "failures": 0,
+      "skipped": 0,
+      "recall": 1,
+      "precision": 1,
+      "f1": 1,
+      "order": 1,
+      "join": 1,
+      "medianMs": 954
+    },
+    "pdf-to-word": {
+      "runs": 9,
+      "failures": 0,
+      "skipped": 0,
+      "recall": 1,
+      "precision": 1,
+      "f1": 1,
+      "order": 1,
+      "join": 1,
+      "medianMs": 945
+    },
+    "pdf-to-excel": {
+      "runs": 3,
+      "failures": 0,
+      "skipped": 6,
+      "recall": null,
+      "precision": null,
+      "f1": null,
+      "order": null,
+      "join": null,
+      "medianMs": 945
+    },
+    "pdf-to-ppt": {
+      "runs": 9,
+      "failures": 0,
+      "skipped": 0,
+      "recall": null,
+      "precision": null,
+      "f1": null,
+      "order": null,
+      "join": null,
+      "medianMs": 951
+    },
+    "pdf-to-jpg": {
+      "runs": 9,
+      "failures": 0,
+      "skipped": 0,
+      "recall": null,
+      "precision": null,
+      "f1": null,
+      "order": null,
+      "join": null,
+      "medianMs": 457
+    }
+  }
+}

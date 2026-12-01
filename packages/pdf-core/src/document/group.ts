@@ -422,13 +422,22 @@ function detectColumnGutters(
 ): Gutter[] {
   if (options.detectColumns === false || rows.length < 3) return [];
   const minGutter = Math.max(6, medianFontSize * 0.9);
-  const minSpan = Math.max(24, pageSpan * (options.columnSpanRatio ?? 0.25));
+  // A corridor has to outlive about ten lines to be a text column. Requiring a
+  // quarter of the page rejected every short two-column section (its columns
+  // were then read as a table); accepting a four-row grid turned a small table
+  // into columns. Ten lines sits between the two.
+  const minSpan = Math.max(24, Math.min(pageSpan * (options.columnSpanRatio ?? 0.25), medianFontSize * 10));
 
   interface Candidate {
     left: number;
     right: number;
     cross: number;
     rowIndex: number;
+    /** Width of the fragment on each side of the gap, in points. */
+    leftWidth: number;
+    rightWidth: number;
+    leftStart: number;
+    rightEnd: number;
   }
   const candidates: Candidate[] = [];
 
@@ -444,10 +453,27 @@ function detectColumnGutters(
         right: next.advanceStart,
         cross: (previous.cross + next.cross) / 2,
         rowIndex,
+        leftWidth: previous.advanceEnd - previous.advanceStart,
+        rightWidth: next.advanceEnd - next.advanceStart,
+        leftStart: previous.advanceStart,
+        rightEnd: next.advanceEnd,
       });
     }
   });
   if (candidates.length === 0) return [];
+
+  // The fill check below needs the text block's true left and right edges. Using
+  // the corridor's own fragments instead makes the rightmost columns of a table
+  // look like full-width prose, because their "column" starts at their own left
+  // edge rather than at the page margin.
+  let pageLeft = Number.POSITIVE_INFINITY;
+  let pageRight = Number.NEGATIVE_INFINITY;
+  for (const row of rows) {
+    for (const fragment of row) {
+      pageLeft = Math.min(pageLeft, fragment.advanceStart);
+      pageRight = Math.max(pageRight, fragment.advanceEnd);
+    }
+  }
 
   // A corridor is the whitespace that is empty in *every* row: the intersection
   // of the per-row gaps that describe it. Clustering by gap midpoint chained
@@ -461,6 +487,8 @@ function detectColumnGutters(
     crossMin: number;
     crossMax: number;
     rows: Set<number>;
+    leftWidths: number[];
+    rightWidths: number[];
   }[] = [];
 
   const ordered = [...candidates].sort((a, b) => a.left - b.left || a.right - b.right);
@@ -477,6 +505,8 @@ function detectColumnGutters(
         last.crossMin = Math.min(last.crossMin, candidate.cross);
         last.crossMax = Math.max(last.crossMax, candidate.cross);
         last.rows.add(candidate.rowIndex);
+        last.leftWidths.push(candidate.leftWidth);
+        last.rightWidths.push(candidate.rightWidth);
         continue;
       }
     }
@@ -486,6 +516,8 @@ function detectColumnGutters(
       crossMin: candidate.cross,
       crossMax: candidate.cross,
       rows: new Set<number>([candidate.rowIndex]),
+      leftWidths: [candidate.leftWidth],
+      rightWidths: [candidate.rightWidth],
     });
   }
 
@@ -498,6 +530,14 @@ function detectColumnGutters(
     // right-column line begins.
     const { left, right } = cluster;
     if (!(right - left >= minGutter)) continue;
+
+    // Prose fills its column; table cells do not. Without this a borderless
+    // schedule (five short cells per row) looks like five columns of text.
+    const leftSpan = Math.max(1, left - pageLeft);
+    const rightSpan = Math.max(1, pageRight - right);
+    if (median(cluster.leftWidths) / leftSpan < 0.6) continue;
+    if (median(cluster.rightWidths) / rightSpan < 0.6) continue;
+
     gutters.push({
       left,
       right,
@@ -2065,6 +2105,40 @@ function paragraphKind(paragraph: Paragraph): BlockKind {
   }
 }
 
+/**
+ * A block that starts below the bottom of every other column is not part of a
+ * column: it is full-width content that resumes after the columns end. Without
+ * this, a heading under a two-column section keeps its left-column index and is
+ * read before the right column, which is not how anyone reads the page.
+ */
+function releaseTrailingSpanning(
+  paragraphs: readonly Paragraph[],
+  columnByParagraph: Map<string, number>,
+  lineHeight: number,
+): void {
+  const bottoms = new Map<number, number>();
+  for (const paragraph of paragraphs) {
+    const column = columnByParagraph.get(paragraph.id) ?? -1;
+    if (column < 0) continue;
+    const bottom = paragraph.bbox.y + paragraph.bbox.height;
+    bottoms.set(column, Math.max(bottoms.get(column) ?? 0, bottom));
+  }
+  if (bottoms.size < 2) return;
+
+  const tolerance = Math.max(2, lineHeight * 0.4);
+  for (const paragraph of paragraphs) {
+    const column = columnByParagraph.get(paragraph.id);
+    if (column === undefined || column < 0) continue;
+    let otherBottom = 0;
+    for (const [index, bottom] of bottoms) {
+      if (index !== column) otherBottom = Math.max(otherBottom, bottom);
+    }
+    if (otherBottom > 0 && paragraph.bbox.y >= otherBottom - tolerance) {
+      columnByParagraph.set(paragraph.id, -1);
+    }
+  }
+}
+
 function buildBlocks(
   paragraphs: readonly Paragraph[],
   tables: readonly TableModel[],
@@ -2496,6 +2570,7 @@ export function buildPageLayout(input: PageLayoutInput): PageLayout {
     pageSize.width,
     bodySize,
   );
+  releaseTrailingSpanning(paragraphs, columnByParagraph, lineHeight);
   const tables = buildTableModels(built.tables, entries, paragraphs);
   const blocks = buildBlocks(paragraphs, tables, columnByParagraph, lineHeight, idFactory);
   const rotation = activeRotation(entries);

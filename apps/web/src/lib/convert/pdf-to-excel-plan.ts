@@ -106,6 +106,11 @@ export function tableFromModel(layout: PageLayout, model: TableModel, ordinal: n
 
   // A merged header above a ruled grid is dropped by the ruling-line pass. It is
   // still text in the reading order, so recover it from paragraph geometry.
+  //
+  // Proximity is the discriminator, not weight: a merged header sits against the
+  // grid (about one line gap), while an invoice's billing address is ordinary
+  // body text a couple of lines above it. Treating that address as a header put
+  // the whole paragraph inside the first cell.
   let rescuedHeader = false;
   const headerCells = layout.paragraphs
     .filter((paragraph) => {
@@ -113,7 +118,7 @@ export function tableFromModel(layout: PageLayout, model: TableModel, ordinal: n
       if (text.length === 0) return false;
       const bottom = paragraph.bbox.y + paragraph.bbox.height;
       const gap = model.bbox.y - bottom;
-      if (gap < -2 || gap > 34) return false;
+      if (gap < -2 || gap > 20) return false;
       if (paragraph.bbox.x < model.bbox.x - 6) return false;
       if (paragraph.bbox.x + paragraph.bbox.width > model.bbox.x + model.bbox.width + 6) return false;
       return columnSpanFor(model, paragraph.bbox.x, paragraph.bbox.x + paragraph.bbox.width) !== null;

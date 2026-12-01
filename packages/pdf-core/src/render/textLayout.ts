@@ -19,6 +19,7 @@ import { buildPageLayout, type LayoutBuildOptions } from '../document/group.js';
 import { buildDocumentLayout } from '../document/document.js';
 import { computeStructureConfidence } from '../document/confidence.js';
 import { loadPdfForRender } from './pdfjsRuntime.js';
+import { fontInfoByLoadedName, readFontInfoByPage } from './fontNames.js';
 import { applySampledTextColors } from './colors.js';
 import type { CanvasFactory } from './canvas.js';
 import { imageBoxesFromOperatorList, type OperatorListLike } from './imageBoxes.js';
@@ -44,6 +45,11 @@ export interface ExtractLayoutsOptions {
   includeColors?: boolean;
   /** Canvas for colour sampling (tests inject a polyfill). */
   canvasFactory?: CanvasFactory;
+  /**
+   * Read the PDF's own font names so bold and italic are real. Costs one extra
+   * parse; converters that export styling opt in, the editor does not.
+   */
+  resolveFonts?: boolean;
 }
 
 /**
@@ -110,6 +116,7 @@ export async function extractPageLayouts(
     ...(options.password ? { password: options.password } : {}),
   });
   try {
+    const fontInfo = options.resolveFonts ? await readFontInfoByPage(data) : [];
     const pageCount = loaded.doc.numPages;
     const targets =
       options.pageIndexes && options.pageIndexes.length > 0
@@ -139,9 +146,13 @@ export async function extractPageLayouts(
           rotation,
         });
         const content = (await page.getTextContent()) as unknown as RawTextContent;
+        const info = options.resolveFonts
+          ? fontInfoByLoadedName(fontInfo[pageIndex] ?? [], Object.keys(content.styles ?? {}))
+          : undefined;
         const extracted = glyphsFromTextItems(content, {
           pageIndex,
           geometry,
+          ...(info ? { fontInfo: info } : {}),
         });
         const layout = buildPageLayout({
           pageIndex,
@@ -219,9 +230,11 @@ export async function extractTextRunsAndLayouts(
   password?: string,
   layoutOptions?: LayoutBuildOptions,
   colorOptions?: { includeColors?: boolean; canvasFactory?: CanvasFactory },
+  resolveFonts = false,
 ): Promise<{ runs: TextRun[][]; layouts: PageLayout[] }> {
   const loaded = await loadPdfForRender(data, { ...(password ? { password } : {}) });
   try {
+    const fontInfo = resolveFonts ? await readFontInfoByPage(data) : [];
     const pageCount = loaded.doc.numPages;
     const targets =
       pageIndexes.length > 0
@@ -252,7 +265,18 @@ export async function extractTextRunsAndLayouts(
         const geometry = new PageGeometry({ mediaBox: boxes, cropBox: boxes, rotation });
         const extracted = glyphsFromTextItems(
           content as unknown as RawTextContent,
-          { pageIndex, geometry },
+          {
+            pageIndex,
+            geometry,
+            ...(resolveFonts
+              ? {
+                  fontInfo: fontInfoByLoadedName(
+                    fontInfo[pageIndex] ?? [],
+                    Object.keys((content as unknown as RawTextContent).styles ?? {}),
+                  ),
+                }
+              : {}),
+          },
         );
         const layout = buildPageLayout({
           pageIndex,

@@ -202,12 +202,17 @@ function decodeXml(value) {
     .replace(/&amp;/g, '&');
 }
 
+/** Every `<tag>` value in a fragment, decoded, in document order. */
+function valuesOfTag(xml, tag) {
+  const pattern = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'g');
+  const values = [];
+  for (const match of xml.matchAll(pattern)) values.push(decodeXml(match[1]));
+  return values;
+}
+
 /** Text inside every `<tag>...</tag>` in a fragment, in document order. */
 function textOfTag(xml, tag) {
-  const pattern = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'g');
-  let out = '';
-  for (const match of xml.matchAll(pattern)) out += decodeXml(match[1]);
-  return out;
+  return valuesOfTag(xml, tag).join('');
 }
 
 /** Visible text of one Word paragraph, excluding deleted text and field codes. */
@@ -250,7 +255,9 @@ export function readDocx(bytes) {
     for (const rowMatch of match[1].matchAll(/<w:tr\b[^>]*>([\s\S]*?)<\/w:tr>/g)) {
       const cells = [];
       for (const cellMatch of rowMatch[1].matchAll(/<w:tc>([\s\S]*?)<\/w:tc>/g)) {
-        cells.push(textOfTag(paragraphText(cellMatch[1]), 'w:t').trim());
+        // paragraphText already collects every <w:t> in the cell; asking it for
+        // <w:t> a second time returned an empty string and scored every cell 0.
+        cells.push(paragraphText(cellMatch[1]).trim());
       }
       rows.push(cells);
     }
@@ -351,7 +358,9 @@ export function readPptx(bytes) {
   let pictures = 0;
   for (const key of slideKeys) {
     const xml = strFromU8(zip[key]);
-    text += `${textOfTag(xml, 'a:t')}\n`;
+    // Each addText call is its own shape. Joining the runs with no separator
+    // fused the last word of one box to the first word of the next.
+    text += `${valuesOfTag(xml, 'a:t').join('\n')}\n`;
     pictures += (xml.match(/<p:pic\b/g) ?? []).length;
   }
   return { slides: slideKeys.length, text, pictures };

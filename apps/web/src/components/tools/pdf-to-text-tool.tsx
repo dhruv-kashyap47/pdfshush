@@ -56,6 +56,13 @@ export function PdfToTextTool() {
       if (!outcome.aborted) toast.error(outcome.message);
       return;
     }
+    if (outcome.result.ocr?.capped) {
+      toast.info('More than 25 pages had no text layer. Run OCR first, then extract.');
+    } else if (outcome.result.ocr && outcome.result.ocr.pages.length > 0) {
+      toast.info(
+        `OCR added a text layer to page${outcome.result.ocr.pages.length === 1 ? '' : 's'} ${outcome.result.ocr.pages.join(', ')} at ${Math.round(outcome.result.ocr.averageConfidence)}% confidence.`,
+      );
+    }
     void recordRecent({
       toolSlug: 'pdf-to-text',
       toolName: 'PDF to Text',

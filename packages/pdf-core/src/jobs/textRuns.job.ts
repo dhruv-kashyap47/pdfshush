@@ -11,10 +11,15 @@ import { extractTextRunsAndLayouts } from '../render/textLayout.js';
 import type { LayoutBuildOptions } from '../document/group.js';
 import type { PageLayout } from '../document/types.js';
 import { probePageCount } from '../ops/pages.js';
+import { OCR_LIMITS } from '../limits.js';
+import { addOcrTextLayer } from '../ocr/textLayer.js';
 import { inspectDocumentCapabilities } from '../textedit/capabilities.js';
 import { loadPdfiumModule } from '../textedit/runtime.js';
 import type { PageTextCapability } from '../textedit/types.js';
 import { totalInputBytes } from './helpers.js';
+
+/** Converters OCR a scan automatically; past this many pages they ask instead. */
+const AUTO_OCR_MAX_PAGES = 25;
 
 /** Type alias (not interface) for the implicit index signature constraint. */
 export type TextRunsOptions = {
@@ -40,6 +45,16 @@ export type TextRunsOptions = {
    * that were extracted. Lets the AI layer avoid a second `inspect` parse.
    */
   includePageInfo?: boolean;
+  /**
+   * Read the PDF's own font names so bold/italic survive into the layout.
+   * One extra parse; export paths enable it, the editor does not.
+   */
+  resolveFonts?: boolean;
+  /**
+   * Add a text layer to pages that have none before returning layouts. The
+   * converters enable this so a scan converts instead of coming back empty.
+   */
+  autoOcr?: boolean;
   /** Overrides for the layout heuristics; mainly for diagnostics and tests. */
   layout?: LayoutBuildOptions;
 };
@@ -62,6 +77,15 @@ export interface TextRunsOutput {
   pageCount?: number;
   /** Present when `includePageInfo` was true, aligned with `runs`. */
   pageSizes?: { width: number; height: number }[];
+  /** Present when `autoOcr` ran (or was refused) on scanned pages. */
+  ocr?: {
+    /** 1-based pages that received a new text layer. */
+    pages: number[];
+    averageConfidence: number;
+    skippedPages: number;
+    /** True when there were too many scanned pages to OCR in one job. */
+    capped?: boolean;
+  };
 }
 
 export const textRunsJob: JobDefinition<TextRunsInput, TextRunsOutput> = {
@@ -91,15 +115,60 @@ export const textRunsJob: JobDefinition<TextRunsInput, TextRunsOutput> = {
     let layouts: PageLayout[] | undefined;
     let pageCount: number | undefined;
     let pageSizes: { width: number; height: number }[] | undefined;
-    if (input.options?.includeLayout) {
-      const result = await extractTextRunsAndLayouts(
-        file.data,
+    let ocr: TextRunsOutput['ocr'];
+
+    const extractLayouts = (data: Uint8Array) =>
+      extractTextRunsAndLayouts(
+        data,
         pageIndexes,
         ctx,
         file.password,
-        input.options.layout,
-        { includeColors: input.options.includeColors === true },
+        input.options?.layout,
+        { includeColors: input.options?.includeColors === true },
+        input.options?.resolveFonts === true,
       );
+
+    if (input.options?.includeLayout) {
+      let result = await extractLayouts(file.data);
+
+      if (input.options.autoOcr === true) {
+        const scanned = result.layouts
+          .filter(
+            (layout) =>
+              layout.paragraphs.reduce(
+                (count, paragraph) => count + paragraph.text.replace(/\s/g, '').length,
+                0,
+              ) < OCR_LIMITS.minTextLayerChars,
+          )
+          .map((layout) => layout.index);
+
+        if (scanned.length > 0) {
+          if (scanned.length <= AUTO_OCR_MAX_PAGES) {
+            try {
+              const layer = await addOcrTextLayer(
+                file.data,
+                { pageIndexes: scanned },
+                ctx,
+                file.password,
+              );
+              // Read the document again: the text layer is what the layout model
+              // needs, and it did not exist a moment ago.
+              result = await extractLayouts(layer.data);
+              ocr = {
+                pages: layer.ocrPages,
+                averageConfidence: layer.averageConfidence,
+                skippedPages: layer.skippedPages.length,
+              };
+            } catch {
+              // OCR is an enhancement. If the host has no engine, the converter
+              // still runs on the pages that do have text.
+            }
+          } else {
+            ocr = { pages: [], averageConfidence: 0, skippedPages: 0, capped: true };
+          }
+        }
+      }
+
       runs = result.runs;
       layouts = result.layouts;
       // The layout path has no page geometry of its own; only a page count is
@@ -143,6 +212,7 @@ export const textRunsJob: JobDefinition<TextRunsInput, TextRunsOutput> = {
       ...(capabilityWarning ? { capabilityWarning } : {}),
       ...(pageCount !== undefined ? { pageCount } : {}),
       ...(pageSizes ? { pageSizes } : {}),
+      ...(ocr ? { ocr } : {}),
     };
   },
 };

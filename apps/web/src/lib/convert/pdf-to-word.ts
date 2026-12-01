@@ -10,13 +10,18 @@
 
 import {
   AlignmentType,
+  BorderStyle,
   Document,
   HeadingLevel,
   ImageRun,
   LevelFormat,
   Packer,
   Paragraph,
+  Table,
+  TableCell,
+  TableRow,
   TextRun,
+  WidthType,
   type IParagraphOptions,
 } from 'docx';
 import type {
@@ -37,6 +42,7 @@ import {
   type WordItem,
   type WordParagraph,
   type WordPlan,
+  type WordTable,
 } from './pdf-to-word-plan';
 
 export interface PdfToWordOptions {
@@ -70,17 +76,34 @@ const ALIGNMENTS: Record<string, (typeof AlignmentType)[keyof typeof AlignmentTy
 };
 
 function paragraphFor(item: WordParagraph): Paragraph {
+  const size = Math.round(item.style.fontSizePt * 2);
+  const bold = item.style.bold || Boolean(item.headingLevel);
+  const children =
+    item.runs && item.runs.length > 0
+      ? item.runs.map(
+          (run) =>
+            new TextRun({
+              text: run.text,
+              bold: bold || run.bold,
+              italics: item.style.italic || run.italic,
+              size,
+              font: item.style.fontFamily,
+              ...(item.style.color ? { color: item.style.color } : {}),
+            }),
+        )
+      : [
+          new TextRun({
+            text: item.text,
+            bold,
+            italics: item.style.italic,
+            size,
+            font: item.style.fontFamily,
+            ...(item.style.color ? { color: item.style.color } : {}),
+          }),
+        ];
+
   const base: IParagraphOptions = {
-    children: [
-      new TextRun({
-        text: item.text,
-        bold: item.style.bold,
-        italics: item.style.italic,
-        size: Math.round(item.style.fontSizePt * 2),
-        font: item.style.fontFamily,
-        ...(item.style.color ? { color: item.style.color } : {}),
-      }),
-    ],
+    children,
     alignment: ALIGNMENTS[item.alignment] ?? AlignmentType.LEFT,
     spacing: { after: 120, line: 276 },
   };
@@ -147,17 +170,70 @@ function imageParagraph(
   });
 }
 
+function tableFor(item: WordTable): Table {
+  const covered = new Set<string>();
+  const border = { style: BorderStyle.SINGLE, size: 4, color: 'BFBFBF' };
+  const rows = item.rows.map((row, rowIndex) => {
+    const cells: TableCell[] = [];
+    row.forEach((cell, columnIndex) => {
+      if (covered.has(`${rowIndex}:${columnIndex}`)) return;
+      const rowSpan = Math.max(1, Math.min(cell.rowSpan, item.rows.length - rowIndex));
+      const colSpan = Math.max(1, Math.min(cell.colSpan, row.length - columnIndex));
+      for (let dr = 0; dr < rowSpan; dr += 1) {
+        for (let dc = 0; dc < colSpan; dc += 1) {
+          if (dr === 0 && dc === 0) continue;
+          covered.add(`${rowIndex + dr}:${columnIndex + dc}`);
+        }
+      }
+      const header = rowIndex < item.headerRows;
+      cells.push(
+        new TableCell({
+          children: [
+            new Paragraph({
+              children: [
+                new TextRun({ text: cell.text, bold: header, size: 18, font: 'Calibri' }),
+              ],
+              spacing: { before: 20, after: 20 },
+            }),
+          ],
+          columnSpan: colSpan,
+          rowSpan,
+          ...(header ? { shading: { fill: 'F2F2F2' } } : {}),
+        }),
+      );
+    });
+    return new TableRow({ children: cells, tableHeader: rowIndex < item.headerRows });
+  });
+
+  return new Table({
+    rows,
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: {
+      top: border,
+      bottom: border,
+      left: border,
+      right: border,
+      insideHorizontal: border,
+      insideVertical: border,
+    },
+  });
+}
+
 function childrenFor(
   items: WordItem[],
   pageWidthPt: number,
   crops: Map<string, { data: Uint8Array; width: number; height: number }>,
   pageIndex: number,
-): Paragraph[] {
-  const children: Paragraph[] = [];
+): (Paragraph | Table)[] {
+  const children: (Paragraph | Table)[] = [];
   let imageIndex = 0;
   for (const item of items) {
     if (item.kind === 'paragraph') {
       children.push(paragraphFor(item));
+      continue;
+    }
+    if (item.kind === 'table') {
+      children.push(tableFor(item));
       continue;
     }
     const key = `${pageIndex}:${imageIndex}`;
@@ -187,7 +263,7 @@ export async function convertPdfToWord(
   const text = await jobPool.run<TextRunsOutput>(
     'text-runs',
     [{ ...file, data: new Uint8Array(file.data) }],
-    { includeLayout: true, includePageInfo: true },
+    { includeLayout: true, includePageInfo: true, resolveFonts: true, autoOcr: true },
     { timeoutMs: 5 * 60_000, ...(signal ? { signal } : {}), ...(onProgress ? { onProgress } : {}) },
   );
   const layouts: PageLayout[] = text.layouts ?? [];
@@ -291,6 +367,17 @@ export async function convertPdfToWord(
   const blob = await Packer.toBlob(doc);
   const data = new Uint8Array(await blob.arrayBuffer());
   const warnings = [...plan.warnings];
+  if (text.ocr) {
+    if (text.ocr.capped) {
+      warnings.unshift(
+        'This PDF has more than 25 pages without a text layer. Run OCR first, then convert, so the automatic pass cannot stall the tab.',
+      );
+    } else if (text.ocr.pages.length > 0) {
+      warnings.unshift(
+        `Page${text.ocr.pages.length === 1 ? '' : 's'} ${text.ocr.pages.join(', ')} had no text layer; OCR added one automatically at ${Math.round(text.ocr.averageConfidence)}% confidence. Check those pages before sharing.`,
+      );
+    }
+  }
   if (plan.imageCount > 0) {
     warnings.push(
       'Images are placed inline near the text that follows them. Floating images, columns and exact line heights are not reproduced.',
