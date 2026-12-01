@@ -49,7 +49,7 @@
     "pptxgenjs": "^4.0.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.18.0",
+    "react-router-dom": "^7.18.7",
     "signature_pad": "5.1.4",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.4.0",
