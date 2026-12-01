@@ -2832,8 +2832,8 @@ SOFTWARE.
 
 ### 2 packages (LICENSE.md)
 
-- `react-router-dom@7.18.4`
-- `react-router@7.18.4`
+- `react-router-dom@7.18.7`
+- `react-router@7.18.7`
 
 ```text
 MIT License
