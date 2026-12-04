@@ -26,6 +26,7 @@ import {
   SPONSOR_NAME_MAX,
   SPONSOR_URL_MAX,
   sponsorSlot,
+  tierOfSlot,
 } from '../sponsors/catalog.js';
 
 export const sponsorRoutes = new Hono<AppEnv>();
@@ -108,10 +109,14 @@ sponsorRoutes.get('/api/sponsors/:id/logo', async (c) => {
   const logo = await new D1SponsorStore(c.env.DB).logo(c.req.param('id'));
   if (!logo) return fail(c, 404, 'not_found', 'No such logo.');
 
+  // Local D1 hands a BLOB back as a plain number array; production hands an
+  // ArrayBuffer or Uint8Array. Normalise before it becomes a response body.
+  const bytes = new Uint8Array(logo.bytes as ArrayLike<number>);
+
   // An SVG opened directly must not be able to run anything or load a remote
   // resource. As an <img> the browser already refuses script; this covers the
   // navigation case too.
-  return new Response(logo.bytes as BodyInit, {
+  return new Response(bytes as BodyInit, {
     headers: {
       'content-type': logo.type,
       'cache-control': 'public, max-age=300',
@@ -183,7 +188,7 @@ sponsorRoutes.post('/api/sponsors/checkout', async (c) => {
 
   const product = productId(
     config,
-    slot.id === 'featured' ? 'sponsor-featured' : 'sponsor-standard',
+    tierOfSlot(slot.id) === 'featured' ? 'sponsor-featured' : 'sponsor-standard',
   );
   if (!product) {
     return fail(

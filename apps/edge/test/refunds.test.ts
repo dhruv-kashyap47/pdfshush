@@ -563,7 +563,7 @@ describe('sponsor refunds', () => {
   it('a refunded sponsor payment hides the card and frees the slot', async () => {
     const sponsors = new D1SponsorStore(db as never);
     const draft = await sponsors.createDraft({
-      slot: 'featured',
+      slot: 'featured-2',
       name: 'Acme PDF',
       url: 'https://acme.example.test',
       blurb: 'The finest fictional PDFs.',
@@ -575,7 +575,7 @@ describe('sponsor refunds', () => {
     await postWebhook(
       paymentEvent(
         'pay_sponsor',
-        { kind: 'sponsor', sponsor_id: draft.id, slot: 'featured' },
+        { kind: 'sponsor', sponsor_id: draft.id, slot: 'featured-2' },
         {
           subscription_id: 'sub_sponsor',
           next_billing_date: iso(Date.now() + 31 * DAY),
@@ -588,7 +588,7 @@ describe('sponsor refunds', () => {
 
     await refund('pay_sponsor');
     expect((await sponsors.byId(draft.id))!.status).toBe('expired');
-    expect((await sponsors.slots()).find((entry) => entry.slot.id === 'featured')?.available).toBe(
+    expect((await sponsors.slots()).find((entry) => entry.slot.id === 'featured-2')?.available).toBe(
       true,
     );
   });

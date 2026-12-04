@@ -1,0 +1,32 @@
+/* A quiet first-party accent: a hairline gold or silver edge at rest, and a
+   soft glow only when a visitor actually reaches for the card. No looping
+   animation, no images, no script. */
+
+.sponsor-glow {
+  --sponsor-glow: #b98a2e;
+  --sponsor-glow-soft: rgba(185, 138, 46, 0.18);
+  --sponsor-glow-hover: rgba(185, 138, 46, 0.32);
+  position: relative;
+  border-radius: 15px;
+  padding: 1px;
+  background: linear-gradient(140deg, var(--sponsor-glow-soft), var(--sponsor-glow) 50%, var(--sponsor-glow-soft));
+  transition: box-shadow 200ms ease, background 200ms ease;
+}
+
+.sponsor-glow--silver {
+  --sponsor-glow: #aeb6c2;
+  --sponsor-glow-soft: rgba(174, 182, 194, 0.16);
+  --sponsor-glow-hover: rgba(174, 182, 194, 0.3);
+}
+
+.sponsor-glow:hover,
+.sponsor-glow:focus-within {
+  box-shadow: 0 0 12px var(--sponsor-glow-hover);
+  background: linear-gradient(140deg, var(--sponsor-glow-soft), var(--sponsor-glow) 50%, var(--sponsor-glow-soft));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sponsor-glow {
+    transition: none;
+  }
+}

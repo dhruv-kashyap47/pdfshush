@@ -70,11 +70,11 @@ export const STATIC_PAGE_META: Record<string, StaticPageHead> = {
     keywords: ['contact pdfshush', 'pdfshush support'],
   },
   '/sponsor': {
-    title: 'Sponsor PDFShush – Two Slots, No Ad Network | PDFShush',
+    title: 'Sponsor PDFShush | Twelve Slots, Founding Rates From $19/mo',
     description:
-      'Put your product in front of people who care about document privacy. Two first-party sponsor slots with no ad network or sponsor tracking. Founding rates from $19/month.',
+      'Put your brand in front of people who care about document privacy. Twelve first-party sponsor slots from $19/month. Founding rates locked for twelve months.',
     image: '/og/home.png',
-    imageAlt: 'Sponsor PDFShush – first-party sponsor slots',
+    imageAlt: 'Sponsor PDFShush first-party sponsor slots',
     keywords: ['sponsor pdfshush', 'pdf tool sponsorship', 'privacy friendly sponsorship'],
   },
   '/pricing': {

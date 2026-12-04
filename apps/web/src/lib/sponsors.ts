@@ -3,20 +3,23 @@
  *
  * The server owns price, availability and creative; this module only fetches it
  * once per page load and decides whether the current route and visitor may see
- * the card. Keeping the decision pure makes the three rules that matter
- * testable: no card for Pro, no card off an allowlisted route, and no card while
- * the session is still loading (so a Pro visitor never sees a flash of one).
+ * a card. Keeping the decision pure makes the rules testable: no card for Pro,
+ * no card off an allowlisted route, and no card while the session is still
+ * loading (so a Pro visitor never sees a flash of one).
  *
- * There is no third-party script here. A sponsor card is markup this app
- * renders, with a logo served from this origin — which is why the strict CSP is
- * unchanged by sponsorship.
+ * The twelve slot definitions below are a fallback for a build with no Worker
+ * behind it. They mirror `apps/edge/src/sponsors/catalog.ts` and are replaced by
+ * the live inventory whenever `/api/sponsors` answers.
  */
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { serverDeployed } from '@/lib/deployment';
 
-export type SponsorSlotId = 'featured' | 'standard';
+export type SponsorTier = 'featured' | 'standard';
+export type SponsorSlotId =
+  | `featured-${1 | 2 | 3 | 4 | 5 | 6}`
+  | `standard-${1 | 2 | 3 | 4 | 5 | 6}`;
 export type SponsorPlacement = 'home' | 'guides' | 'article';
 
 export interface PublicSponsor {
@@ -30,6 +33,8 @@ export interface PublicSponsor {
 
 export interface SponsorSlotDef {
   id: SponsorSlotId;
+  tier: SponsorTier;
+  number: number;
   label: string;
   priceCents: number;
   currency: 'USD';
@@ -48,10 +53,86 @@ export interface SponsorInventory {
   billing: { enabled: boolean };
 }
 
+export const FEATURED_SLOT_IDS: readonly SponsorSlotId[] = [
+  'featured-1',
+  'featured-2',
+  'featured-3',
+  'featured-4',
+  'featured-5',
+  'featured-6',
+];
+
+export const STANDARD_SLOT_IDS: readonly SponsorSlotId[] = [
+  'standard-1',
+  'standard-2',
+  'standard-3',
+  'standard-4',
+  'standard-5',
+  'standard-6',
+];
+
+function fallbackTier(
+  tier: SponsorTier,
+  priceCents: number,
+  surface: string,
+  summary: string,
+): SponsorSlotView[] {
+  return (tier === 'featured' ? FEATURED_SLOT_IDS : STANDARD_SLOT_IDS).map((id, index) => ({
+    slot: {
+      id,
+      tier,
+      number: index + 1,
+      label: tier === 'featured' ? 'Featured' : 'Standard',
+      priceCents,
+      currency: 'USD',
+      placement: `${surface}, position ${index + 1} of 6`,
+      summary,
+    },
+    available: true,
+    sponsor: null,
+  }));
+}
+
+/** Used by the page and the showcase when the API is unavailable. */
+export const FALLBACK_SLOT_VIEWS: readonly SponsorSlotView[] = [
+  ...fallbackTier(
+    'featured',
+    3_900,
+    'The home page, featured row, between the hero and social proof',
+    'Your brand on the busiest page on the site. The most visible placement we sell.',
+  ),
+  ...fallbackTier(
+    'standard',
+    1_900,
+    'The home page, standard row, between the hero and social proof',
+    'Your brand on the home page, reaching every free visitor.',
+  ),
+];
+
+/** Merge the live inventory over the fallback so every slot always has a view. */
+export function slotViews(
+  inventory: SponsorInventory | null,
+  ids: readonly SponsorSlotId[],
+): SponsorSlotView[] {
+  return ids.map(
+    (id) =>
+      inventory?.slots.find((entry) => entry.slot.id === id) ??
+      FALLBACK_SLOT_VIEWS.find((entry) => entry.slot.id === id) ??
+      FALLBACK_SLOT_VIEWS[0]!,
+  );
+}
+
+export function slotsForTier(
+  tier: SponsorTier,
+  inventory: SponsorInventory | null,
+): SponsorSlotView[] {
+  return slotViews(inventory, tier === 'featured' ? FEATURED_SLOT_IDS : STANDARD_SLOT_IDS);
+}
+
 /**
  * An allowlist, like the ad gate it replaces: a new route is sponsor-free by
  * default, which is the direction that cannot go wrong. The tool workspace and
- * every result, account and checkout screen are absent on purpose — a sponsor
+ * every result, account and checkout screen are absent on purpose. A sponsor
  * buys content pages, not a working session.
  */
 export function sponsorPlacementFor(pathname: string): SponsorPlacement | undefined {
@@ -61,26 +142,28 @@ export function sponsorPlacementFor(pathname: string): SponsorPlacement | undefi
   return undefined;
 }
 
-/** The home page has the featured slot; the guide surfaces share the standard one. */
-export function slotForPlacement(placement: SponsorPlacement): SponsorSlotId {
-  return placement === 'home' ? 'featured' : 'standard';
+/** Articles share the six Standard slots, one per article, chosen stably. */
+export function standardSlotForPath(pathname: string): SponsorSlotId {
+  let hash = 0;
+  for (let i = 0; i < pathname.length; i += 1) hash = (hash * 31 + pathname.charCodeAt(i)) | 0;
+  return STANDARD_SLOT_IDS[Math.abs(hash) % STANDARD_SLOT_IDS.length]!;
 }
 
 export function sponsorVisible(input: {
   placement: SponsorPlacement | undefined;
+  slotId: SponsorSlotId;
   /** `undefined` means the session is still loading. */
   plan: 'free' | 'pro' | undefined;
   only?: readonly SponsorPlacement[];
   inventory: SponsorInventory | null;
 }): PublicSponsor | null {
-  const { placement, plan, only, inventory } = input;
+  const { placement, slotId, plan, only, inventory } = input;
   if (!placement) return null;
   if (plan !== 'free') return null;
   if (only && !only.includes(placement)) return null;
   if (!inventory) return null;
 
-  const slot = inventory.slots.find((entry) => entry.slot.id === slotForPlacement(placement));
-  return slot?.sponsor ?? null;
+  return inventory.slots.find((entry) => entry.slot.id === slotId)?.sponsor ?? null;
 }
 
 /* ------------------------------------------------------------- fetching */

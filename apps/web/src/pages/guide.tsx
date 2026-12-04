@@ -14,6 +14,7 @@
 import { Fragment } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { SponsorSlot } from '@/components/sponsors/sponsor-slot';
+import { standardSlotForPath } from '@/lib/sponsors';
 import { GUIDES, getGuide, type Guide } from '@/content/guides';
 import { guidePath } from '@/content/guide-format';
 import { NotFoundPage } from '@/pages/not-found';
@@ -174,7 +175,13 @@ function GuideArticle({ guide }: { guide: Guide }) {
         {chunks.map((chunk, index) => (
           <Fragment key={index}>
             <div dangerouslySetInnerHTML={{ __html: chunk }} />
-            {index === 5 ? <SponsorSlot only={['article']} className="px-0 py-0" /> : null}
+            {index === 5 ? (
+              <SponsorSlot
+                slotId={standardSlotForPath(route)}
+                only={['article']}
+                className="px-0 py-0"
+              />
+            ) : null}
           </Fragment>
         ))}
       </div>

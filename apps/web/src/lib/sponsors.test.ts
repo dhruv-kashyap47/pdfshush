@@ -1,29 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import {
-  slotForPlacement,
+  FEATURED_SLOT_IDS,
+  STANDARD_SLOT_IDS,
+  slotsForTier,
   sponsorPlacementFor,
   sponsorVisible,
+  standardSlotForPath,
   type SponsorInventory,
   type SponsorSlotDef,
 } from './sponsors';
 
-const FEATURED: SponsorSlotDef = {
-  id: 'featured',
-  label: 'Featured',
-  priceCents: 3900,
-  currency: 'USD',
-  placement: 'The home page, under the tool grid',
-  summary: 'Featured.',
-};
-
-const STANDARD: SponsorSlotDef = {
-  id: 'standard',
-  label: 'Standard',
-  priceCents: 1900,
-  currency: 'USD',
-  placement: 'The guides index and the end of every guide',
-  summary: 'Standard.',
-};
+function def(id: SponsorSlotDef['id'], tier: SponsorSlotDef['tier']): SponsorSlotDef {
+  return {
+    id,
+    tier,
+    number: Number(id.split('-')[1]),
+    label: tier === 'featured' ? 'Featured' : 'Standard',
+    priceCents: tier === 'featured' ? 3900 : 1900,
+    currency: 'USD',
+    placement: 'Test placement',
+    summary: 'Test.',
+  };
+}
 
 const SPONSOR = {
   id: 'spn_1',
@@ -36,8 +34,8 @@ const SPONSOR = {
 
 const INVENTORY: SponsorInventory = {
   slots: [
-    { slot: FEATURED, available: false, sponsor: SPONSOR },
-    { slot: STANDARD, available: false, sponsor: SPONSOR },
+    { slot: def('featured-1', 'featured'), available: false, sponsor: SPONSOR },
+    { slot: def('standard-1', 'standard'), available: false, sponsor: SPONSOR },
   ],
   billing: { enabled: true },
 };
@@ -63,47 +61,92 @@ describe('sponsorPlacementFor', () => {
   });
 });
 
-describe('slotForPlacement', () => {
-  it('gives the home page the featured slot and both guide surfaces the standard one', () => {
-    expect(slotForPlacement('home')).toBe('featured');
-    expect(slotForPlacement('guides')).toBe('standard');
-    expect(slotForPlacement('article')).toBe('standard');
+describe('twelve slots', () => {
+  it('has six Featured and six Standard slots', () => {
+    expect(FEATURED_SLOT_IDS).toHaveLength(6);
+    expect(STANDARD_SLOT_IDS).toHaveLength(6);
+    expect(slotsForTier('featured', null)).toHaveLength(6);
+    expect(slotsForTier('standard', null)).toHaveLength(6);
+  });
+
+  it('picks a stable Standard slot for each article', () => {
+    expect(standardSlotForPath('/guides/redact-a-pdf')).toBe(
+      standardSlotForPath('/guides/redact-a-pdf'),
+    );
+    expect(STANDARD_SLOT_IDS).toContain(standardSlotForPath('/guides/redact-a-pdf'));
   });
 });
 
 describe('sponsorVisible', () => {
-  it('shows the matching sponsor to a free visitor on an allowed route', () => {
+  it('shows the sponsor in the requested slot to a free visitor', () => {
     expect(
-      sponsorVisible({ placement: 'home', plan: 'free', inventory: INVENTORY })?.id,
+      sponsorVisible({
+        placement: 'home',
+        slotId: 'featured-1',
+        plan: 'free',
+        inventory: INVENTORY,
+      })?.id,
     ).toBe('spn_1');
   });
 
   it('never shows a card to Pro', () => {
-    expect(sponsorVisible({ placement: 'home', plan: 'pro', inventory: INVENTORY })).toBeNull();
+    expect(
+      sponsorVisible({
+        placement: 'home',
+        slotId: 'featured-1',
+        plan: 'pro',
+        inventory: INVENTORY,
+      }),
+    ).toBeNull();
   });
 
   it('waits while the session is unknown, rather than flashing a card at Pro', () => {
     expect(
-      sponsorVisible({ placement: 'home', plan: undefined, inventory: INVENTORY }),
+      sponsorVisible({
+        placement: 'home',
+        slotId: 'featured-1',
+        plan: undefined,
+        inventory: INVENTORY,
+      }),
     ).toBeNull();
   });
 
   it('respects the route allowlist passed by the caller', () => {
     expect(
-      sponsorVisible({ placement: 'home', plan: 'free', only: ['guides'], inventory: INVENTORY }),
+      sponsorVisible({
+        placement: 'home',
+        slotId: 'featured-1',
+        plan: 'free',
+        only: ['guides'],
+        inventory: INVENTORY,
+      }),
     ).toBeNull();
     expect(
-      sponsorVisible({ placement: 'article', plan: 'free', only: ['article'], inventory: INVENTORY })
-        ?.name,
+      sponsorVisible({
+        placement: 'article',
+        slotId: 'standard-1',
+        plan: 'free',
+        only: ['article'],
+        inventory: INVENTORY,
+      })?.name,
     ).toBe('Acme');
   });
 
   it('renders nothing when the inventory is missing or the slot is empty', () => {
-    expect(sponsorVisible({ placement: 'home', plan: 'free', inventory: null })).toBeNull();
+    expect(
+      sponsorVisible({ placement: 'home', slotId: 'featured-1', plan: 'free', inventory: null }),
+    ).toBeNull();
     const empty: SponsorInventory = {
-      slots: [{ slot: FEATURED, available: true, sponsor: null }],
+      slots: [{ slot: def('featured-2', 'featured'), available: true, sponsor: null }],
       billing: { enabled: true },
     };
-    expect(sponsorVisible({ placement: 'home', plan: 'free', inventory: empty })).toBeNull();
+    expect(
+      sponsorVisible({
+        placement: 'home',
+        slotId: 'featured-2',
+        plan: 'free',
+        inventory: empty,
+      }),
+    ).toBeNull();
   });
 });

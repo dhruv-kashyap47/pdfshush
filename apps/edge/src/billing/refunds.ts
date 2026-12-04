@@ -27,6 +27,7 @@ import {
   setPaymentKind,
   type PaymentLedgerRow,
 } from './ledger.js';
+import { tierOfSlot } from '../sponsors/catalog.js';
 import { metadataOf, productIdsOf } from './webhook.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -85,9 +86,9 @@ export function productMismatch(
       break;
     case 'sponsor':
       expectedKey =
-        meta.slot === 'standard'
+        tierOfSlot(meta.slot) === 'standard'
           ? 'sponsor-standard'
-          : meta.slot === 'featured'
+          : tierOfSlot(meta.slot) === 'featured'
             ? 'sponsor-featured'
             : undefined;
       break;

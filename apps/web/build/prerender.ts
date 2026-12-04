@@ -652,12 +652,12 @@ export function prerenderPlugin(options: PrerenderOptions): Plugin {
         },
         {
           route: '/sponsor',
-          title: 'Sponsor PDFShush – Two Slots, No Ad Network | PDFShush',
+          title: 'Sponsor PDFShush | Twelve Slots, Founding Rates From $19/mo',
           description:
-            'Put your product in front of people who care about document privacy. Two first-party sponsor slots, no scripts and no tracking. Founding rates from $19/month.',
+            'Put your brand in front of people who care about document privacy. Twelve first-party sponsor slots from $19/month. Founding rates locked for twelve months.',
           html: simplePage(
             'Sponsor PDFShush',
-            'Two first-party slots. No ad network, no script, no tracking.',
+            'Twelve first-party slots. Founding rates from $19/month.',
             `${SPONSOR_STATIC_BODY}${faqBlock(
               SPONSOR_FAQ.map((entry) => ({ question: entry.q, answer: entry.a })),
               'sponsorship at PDFShush',
@@ -665,7 +665,7 @@ export function prerenderPlugin(options: PrerenderOptions): Plugin {
             )}`,
           ),
           image: '/og/home.png',
-          imageAlt: 'Sponsor PDFShush – first-party sponsor slots',
+          imageAlt: 'Sponsor PDFShush first-party sponsor slots',
           keywords: ['sponsor pdfshush', 'pdf tool sponsorship', 'privacy friendly sponsorship'],
           indexable: true,
           type: 'website',

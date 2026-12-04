@@ -321,9 +321,8 @@ export function PricingPage() {
               <div>
                 <h2 className="text-base font-semibold">Sponsor the site instead</h2>
                 <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-                  Two first party slots, {usd(PRICING.sponsor.featuredCents)} and{' '}
-                  {usd(PRICING.sponsor.standardCents)} a month. No ad network, no script, and Pro
-                  accounts never see a card.
+                  Twelve first-party slots from {usd(PRICING.sponsor.standardCents)} a month.
+                  Founding rates locked for twelve months.
                 </p>
               </div>
             </div>

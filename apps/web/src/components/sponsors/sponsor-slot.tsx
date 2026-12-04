@@ -1,8 +1,8 @@
 /**
  * One sponsor card.
  *
- * Renders nothing at all — no wrapper, no reserved space — unless the route is
- * allowlisted, the session is known and free, and a live sponsor holds the slot.
+ * Renders nothing at all unless the route is allowlisted, the session is known
+ * and free, and a live sponsor holds the slot.
  * That is the same gate the old ad unit used, minus every third-party origin: a
  * sponsor is first-party markup with a same-origin logo, so the Content Security
  * Policy does not change.
@@ -16,14 +16,18 @@ import {
   sponsorVisible,
   useSponsorInventory,
   type SponsorPlacement,
+  type SponsorSlotId,
 } from '@/lib/sponsors';
 import { cn } from '@/lib/utils';
 
 export function SponsorSlot({
+  slotId,
   only,
   className,
 }: {
-  /** Restrict to these placements. The shell uses it for the home page only. */
+  /** The exact slot this surface belongs to. */
+  slotId: SponsorSlotId;
+  /** Restrict to these placements. */
   only?: readonly SponsorPlacement[];
   className?: string;
 }) {
@@ -33,6 +37,7 @@ export function SponsorSlot({
 
   const sponsor = sponsorVisible({
     placement: sponsorPlacementFor(pathname),
+    slotId,
     // `undefined` while the session loads: wait rather than flash a card at Pro.
     plan: loading ? undefined : (account?.plan ?? 'free'),
     only,

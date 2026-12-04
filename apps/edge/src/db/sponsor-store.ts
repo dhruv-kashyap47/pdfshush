@@ -15,6 +15,7 @@ import type { D1Database } from '../env.js';
 import { randomToken } from '../lib/crypto.js';
 import {
   SPONSOR_SLOTS,
+  sponsorSlot,
   type SponsorSlotDef,
   type SponsorSlotId,
   type SponsorStatus,
@@ -73,7 +74,7 @@ interface SponsorRow {
 function toSponsor(row: SponsorRow): Sponsor {
   return {
     id: row.id,
-    slot: row.slot === 'featured' ? 'featured' : 'standard',
+    slot: sponsorSlot(row.slot)?.id ?? 'standard-1',
     status: (['draft', 'active', 'cancelled', 'expired'] as const).includes(
       row.status as SponsorStatus,
     )

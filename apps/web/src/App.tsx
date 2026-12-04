@@ -12,7 +12,6 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { RelatedGuides } from '@/components/guides/related-guides';
 import { SiteFooter } from '@/components/layout/footer';
 import { SiteHeader } from '@/components/layout/header';
-import { SponsorSlot } from '@/components/sponsors/sponsor-slot';
 import { UpdateBanner } from '@/components/layout/update-banner';
 import { AuthProvider } from '@/hooks/use-auth';
 import { useReveal } from '@/hooks/use-reveal';
@@ -199,9 +198,6 @@ function RootLayout() {
           {/* Self-gating: renders only on /tools/:slug and only when guides exist. */}
           <RelatedGuides />
         </main>
-        {/* One sponsor card, at the foot of the home page only. Articles and the
-            guides index own theirs; Pro never renders one. */}
-        <SponsorSlot only={['home']} />
         <SiteFooter />
         {/* Measurement choice: asks EEA/UK visitors on first load and loads the
             one tag only after a yes. Hidden for everyone who already answered. */}

@@ -1,22 +1,21 @@
 /**
  * The sponsorship page.
  *
- * Two things are sold here, and neither of them is an ad impression: a named
- * card in fixed first-party markup, and a donation with no strings at all. The
- * page states the price and the traffic honestly — a founding rate is cheap
- * because the site is early, not because the placement is worth more than it is.
+ * Twelve self-serve slots: six Featured and six Standard, all on the home page.
+ * The grids can be reserved in place through the
+ * dialog; the form here is the same checkout for people who came straight here.
  *
  * Checkout is Dodo's hosted page. When billing is not configured, the page
  * degrades to an email address instead of a button that lands on a 503.
  */
 
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowUpRight, Check, ShieldCheck } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SponsorShowcase } from '@/components/sponsors/sponsor-showcase';
 import { api, ApiError } from '@/lib/api';
 import { SPONSOR_FAQ } from '@/content/sponsor';
 import { usePageHead } from '@/seo/head';
@@ -24,44 +23,22 @@ import { breadcrumbSchema, faqPageSchema, webPageSchema } from '@/seo/schema';
 import { SITE_ORIGIN } from '@/seo/site';
 import { CONTACT_EMAIL } from '@/lib/site-info';
 import {
+  FALLBACK_SLOT_VIEWS,
+  slotViews,
   useSponsorInventory,
-  type SponsorSlotDef,
-  type SponsorSlotView,
+  type SponsorSlotId,
 } from '@/lib/sponsors';
-import { cn } from '@/lib/utils';
 
-const TITLE = 'Sponsor pdfshush — Two Slots, No Ad Network | PDFShush';
+const TITLE = 'Sponsor PDFShush | Twelve Slots, Founding Rates From $19/mo';
 const DESCRIPTION =
-  'Put your product in front of people who care about document privacy. Two first-party sponsor slots with no ad network or sponsor tracking. Founding rates from $19/month.';
-
-const FALLBACK_SLOTS: SponsorSlotDef[] = [
-  {
-    id: 'featured',
-    label: 'Featured',
-    priceCents: 3900,
-    currency: 'USD',
-    placement: 'The home page, under the tool grid',
-    summary:
-      'A single card with your logo, name, one line and a link, at the foot of the busiest page on the site.',
-  },
-  {
-    id: 'standard',
-    label: 'Standard',
-    priceCents: 1900,
-    currency: 'USD',
-    placement: 'The guides index and the end of every guide',
-    summary:
-      'The same card on the pages people reach from search, which is where the site earns its traffic.',
-  },
-];
+  'Put your brand in front of people who care about document privacy. Twelve first-party sponsor slots from $19/month. Founding rates locked for twelve months.';
 
 const DONATION_AMOUNTS = [300, 1000, 2500] as const;
+const PRESET_AMOUNTS: readonly number[] = DONATION_AMOUNTS;
 
 function formatUsd(cents: number): string {
   return `$${Math.round(cents / 100)}`;
 }
-
-const PRESET_AMOUNTS: readonly number[] = DONATION_AMOUNTS;
 
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -70,54 +47,6 @@ function readFileAsDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(new Error('Could not read that file.'));
     reader.readAsDataURL(file);
   });
-}
-
-function SlotCard({
-  view,
-  selected,
-  onSelect,
-}: {
-  view: SponsorSlotView;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <div
-      className={cn(
-        'flex flex-col rounded-2xl border p-6 transition-colors',
-        selected ? 'border-primary bg-primary/5' : 'border-border/70 bg-card',
-        !view.available && 'opacity-60',
-      )}
-    >
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-lg font-semibold">{view.slot.label}</h3>
-        <p className="text-2xl font-bold tracking-tight">
-          {formatUsd(view.slot.priceCents)}
-          <span className="text-sm font-normal text-muted-foreground">/mo</span>
-        </p>
-      </div>
-      <p className="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">
-        {view.slot.summary}
-      </p>
-      <p className="mt-4 text-xs text-muted-foreground">{view.slot.placement}</p>
-      <p className="mt-1 text-xs font-medium">
-        {view.available ? (
-          <span className="text-primary">Open</span>
-        ) : (
-          <span className="text-muted-foreground">Taken — join the waitlist</span>
-        )}
-      </p>
-      <Button
-        type="button"
-        variant={selected ? 'default' : 'outline'}
-        className="mt-5"
-        disabled={!view.available}
-        onClick={onSelect}
-      >
-        {view.available ? (selected ? 'Selected' : 'Choose this slot') : 'Unavailable'}
-      </Button>
-    </div>
-  );
 }
 
 export function SponsorPage() {
@@ -136,12 +65,12 @@ export function SponsorPage() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const slots: SponsorSlotView[] = useMemo(() => {
-    if (inventory) return inventory.slots;
-    return FALLBACK_SLOTS.map((slot) => ({ slot, available: true, sponsor: null }));
-  }, [inventory]);
+  const allViews = useMemo(
+    () => slotViews(inventory, FALLBACK_SLOT_VIEWS.map((view) => view.slot.id)),
+    [inventory],
+  );
 
-  const [selected, setSelected] = useState<'featured' | 'standard'>('featured');
+  const [selected, setSelected] = useState<SponsorSlotId>('featured-2');
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [blurb, setBlurb] = useState('');
@@ -155,10 +84,10 @@ export function SponsorPage() {
   const [donating, setDonating] = useState(false);
 
   const billingEnabled = inventory?.billing.enabled ?? false;
-  const chosen = slots.find((entry) => entry.slot.id === selected) ?? slots[0]!;
+  const chosen = allViews.find((entry) => entry.slot.id === selected) ?? allViews[0]!;
 
-  // If the default (or a stale) choice is taken, move to the open slot instead
-  // of showing a disabled button for a slot nobody can buy.
+  // Move off a taken slot instead of showing a disabled button for one already
+  // sold to somebody else.
   useEffect(() => {
     if (!inventory) return;
     const current = inventory.slots.find((entry) => entry.slot.id === selected);
@@ -219,7 +148,7 @@ export function SponsorPage() {
     } catch (error) {
       const message =
         error instanceof ApiError && error.code === 'slot_taken'
-          ? 'Someone reserved that slot first. Pick the other one, or email us for the waitlist.'
+          ? 'Someone reserved that slot first. Pick another one.'
           : error instanceof Error
             ? error.message
             : 'Could not start checkout.';
@@ -259,16 +188,9 @@ export function SponsorPage() {
       <h1 className="mt-2 max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl">
         Put your product in front of people who care where their files go.
       </h1>
-      <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground">
-        pdfshush is free because its readers fund it. There is no ad network and no
-        ad tracking — a sponsor buys a named card that this site renders itself, and a sponsor
-        never adds a script of its own.
-      </p>
-
       {status === 'success' ? (
         <p className="mt-6 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
-          Payment received. The card goes live as soon as Dodo’s webhook lands, usually within a
-          minute.
+          Payment received. Your card goes live within a minute.
         </p>
       ) : null}
       {status === 'cancelled' ? (
@@ -278,52 +200,18 @@ export function SponsorPage() {
       ) : null}
       {status === 'thanks' ? (
         <p className="mt-6 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
-          Thank you. That genuinely helps keep the tools free.
+          Thank you. That keeps the tools free.
         </p>
       ) : null}
 
-      <div className="mt-10 grid gap-4 sm:grid-cols-3">
-        {[
-          {
-            icon: ShieldCheck,
-            title: 'No sponsor script',
-            body: 'The card is HTML; the logo is served from pdfshush.com. A sponsor cannot add a script, extend the site’s analytics tag or target a visitor.',
-          },
-          {
-            icon: Check,
-            title: 'Pro never sees it',
-            body: 'A paid account renders no sponsor card. You buy reach among free visitors, which is almost everyone.',
-          },
-          {
-            icon: ArrowUpRight,
-            title: 'One line, one link',
-            body: 'Logo, name, up to 60 characters and a link with rel="sponsored". No video, no pop-up, no interstitial.',
-          },
-        ].map((item) => (
-          <div key={item.title} className="rounded-xl border border-border/60 p-5">
-            <item.icon className="h-5 w-5 text-primary" aria-hidden="true" />
-            <p className="mt-3 text-sm font-semibold">{item.title}</p>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{item.body}</p>
-          </div>
-        ))}
-      </div>
-
       <section id="slots" className="mt-14 scroll-mt-20">
-        <h2 className="text-xl font-semibold tracking-tight">Two slots, founding rates</h2>
+        <h2 className="text-xl font-semibold tracking-tight">Twelve slots, founding rates</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          These prices are deliberately low while the site is early, and locked for twelve months
-          for the first sponsors. They rise when the traffic does — not before.
+          Six Featured and six Standard, all on the home page. Rates locked for twelve months.
         </p>
-
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          {slots.map((view) => (
-            <SlotCard
-              key={view.slot.id}
-              view={view}
-              selected={selected === view.slot.id}
-              onSelect={() => setSelected(view.slot.id)}
-            />
-          ))}
+        <div className="mt-8 grid gap-10">
+          <SponsorShowcase tier="featured" />
+          <SponsorShowcase tier="standard" />
         </div>
         {loading ? (
           <p className="mt-3 text-xs text-muted-foreground">Checking availability…</p>
@@ -333,8 +221,7 @@ export function SponsorPage() {
       <section id="reserve" className="mt-14 scroll-mt-20">
         <h2 className="text-xl font-semibold tracking-tight">Reserve a slot</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Pay by card through Dodo, our merchant of record. The card goes live the same day and
-          renews monthly until you cancel.
+          Pay by card. Your card goes live the same day and renews monthly until you cancel.
         </p>
 
         {!billingEnabled ? (
@@ -350,6 +237,24 @@ export function SponsorPage() {
           </div>
         ) : (
           <form onSubmit={reserve} className="mt-6 grid gap-5 rounded-2xl border border-border/70 p-6">
+            <div className="grid gap-1.5">
+              <Label htmlFor="sponsor-slot">Slot</Label>
+              <select
+                id="sponsor-slot"
+                value={selected}
+                onChange={(event) => setSelected(event.target.value as SponsorSlotId)}
+                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+              >
+                {allViews.map((view) => (
+                  <option key={view.slot.id} value={view.slot.id} disabled={!view.available}>
+                    {view.slot.label} {String(view.slot.number).padStart(2, '0')} ·{' '}
+                    {formatUsd(view.slot.priceCents)}/month
+                    {view.available ? '' : ' · taken'}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="grid gap-1.5">
               <Label htmlFor="sponsor-name">Name to show</Label>
               <Input
@@ -415,7 +320,7 @@ export function SponsorPage() {
             </div>
 
             <div className="grid gap-1.5">
-              <Label htmlFor="sponsor-logo">Logo</Label>
+              <Label htmlFor="sponsor-logo">Logo (optional)</Label>
               <input
                 id="sponsor-logo"
                 type="file"
@@ -423,34 +328,21 @@ export function SponsorPage() {
                 onChange={onLogo}
                 className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2 file:text-sm file:font-medium file:text-foreground"
               />
-              <p className="text-xs text-muted-foreground">
-                PNG, JPG, WebP or SVG · 64 KB max · a square logo looks best
-              </p>
-              {logo ? (
-                <div className="mt-2 flex items-center gap-3 rounded-lg border border-border/60 p-3">
-                  <img src={logo} alt="Logo preview" className="h-9 w-9 rounded-lg object-contain" />
-                  <div className="min-w-0 text-sm">
-                    <p className="truncate font-medium">{name || 'Your product'}</p>
-                    <p className="truncate text-muted-foreground">
-                      {blurb || 'What it does, in a few words'}
-                    </p>
-                  </div>
-                </div>
-              ) : null}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-5">
               <p className="text-sm text-muted-foreground">
-                {chosen.slot.label} · {formatUsd(chosen.slot.priceCents)}/month
+                {chosen.slot.label} {String(chosen.slot.number).padStart(2, '0')} ·{' '}
+                {formatUsd(chosen.slot.priceCents)}/month
               </p>
               <Button type="submit" disabled={busy || !chosen.available}>
                 {busy
                   ? 'Opening checkout…'
-                  : `Continue to payment — ${formatUsd(chosen.slot.priceCents)}/month`}
+                  : `Continue to payment (${formatUsd(chosen.slot.priceCents)}/month)`}
               </Button>
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Payment is handled by Dodo Payments. No card details reach pdfshush. Questions?{' '}
+              Payment by Dodo Payments. Questions?{' '}
               <a className="underline underline-offset-4" href={`mailto:${CONTACT_EMAIL}`}>
                 {CONTACT_EMAIL}
               </a>
@@ -463,8 +355,7 @@ export function SponsorPage() {
       <section id="donate" className="mt-14 scroll-mt-20">
         <h2 className="text-xl font-semibold tracking-tight">Or just buy us a coffee</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          A donation buys nothing and changes nothing in the product. It pays for the domain and
-          the occasional afternoon.
+          Keep the tools free with a one-time donation.
         </p>
 
         <form
@@ -536,14 +427,6 @@ export function SponsorPage() {
           ))}
         </dl>
       </section>
-
-      <p className="mt-12 text-sm text-muted-foreground">
-        Prefer to support the project another way?{' '}
-        <Link to="/about" className="underline underline-offset-4">
-          Read what it costs to run
-        </Link>
-        , or simply tell one person who handles PDFs all day.
-      </p>
     </div>
   );
 }

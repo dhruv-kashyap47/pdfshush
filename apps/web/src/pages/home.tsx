@@ -8,6 +8,7 @@ import { HeroSection } from '@/components/landing/hero';
 import { SeoHomeContent } from '@/components/landing/seo-content';
 import { AllToolsSection, PopularToolsSection } from '@/components/landing/tools-sections';
 import { SocialProofSection } from '@/features/social-proof/social-proof';
+import { SponsorShowcase } from '@/components/sponsors/sponsor-showcase';
 import { HOME_DESCRIPTION, HOME_FAQS, HOME_KEYWORDS, HOME_TITLE } from '@/seo/home-content';
 import { usePageHead } from '@/seo/head';
 import { faqPageSchema, organizationSchema, webPageSchema, websiteSchema } from '@/seo/schema';
@@ -62,6 +63,10 @@ export function HomePage() {
   return (
     <>
       <HeroSection />
+      <section className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
+        <SponsorShowcase tier="featured" />
+        <SponsorShowcase tier="standard" />
+      </section>
       <SocialProofSection />
       <PopularToolsSection />
       <AllToolsSection />

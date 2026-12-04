@@ -22,11 +22,13 @@ describe('pricing parity', () => {
     expect(CREDIT_PACK.priceCents).toBe(PRICING.credits.cents);
   });
 
-  it('keeps both sponsor slots at the advertised rate', () => {
-    const featured = SPONSOR_SLOTS.find((slot) => slot.id === 'featured');
-    const standard = SPONSOR_SLOTS.find((slot) => slot.id === 'standard');
-    expect(featured?.priceCents).toBe(PRICING.sponsor.featuredCents);
-    expect(standard?.priceCents).toBe(PRICING.sponsor.standardCents);
+  it('keeps all twelve sponsor slots at the advertised tier rate', () => {
+    const featured = SPONSOR_SLOTS.filter((slot) => slot.tier === 'featured');
+    const standard = SPONSOR_SLOTS.filter((slot) => slot.tier === 'standard');
+    expect(featured).toHaveLength(6);
+    expect(standard).toHaveLength(6);
+    expect(featured.every((slot) => slot.priceCents === PRICING.sponsor.featuredCents)).toBe(true);
+    expect(standard.every((slot) => slot.priceCents === PRICING.sponsor.standardCents)).toBe(true);
   });
 
   it('keeps the donation floor below every advertised amount', () => {

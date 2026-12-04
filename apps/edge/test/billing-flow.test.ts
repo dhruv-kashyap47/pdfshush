@@ -371,7 +371,7 @@ describe('sponsor subscriptions share the webhook', () => {
   it('activation, cancellation and renewal run against the sponsor row', async () => {
     const sponsors = new D1SponsorStore(db as never);
     const draft = await sponsors.createDraft({
-      slot: 'featured',
+      slot: 'featured-2',
       name: 'Acme PDF',
       url: 'https://acme.example.test',
       blurb: 'The finest fictional PDFs.',
@@ -387,7 +387,7 @@ describe('sponsor subscriptions share the webhook', () => {
         data: {
           subscription_id: 'sub_sponsor',
           next_billing_date: iso(endsAt),
-          metadata: { kind: 'sponsor', sponsor_id: draft.id, slot: 'featured' },
+          metadata: { kind: 'sponsor', sponsor_id: draft.id, slot: 'featured-2' },
         },
       },
       'msg_s1',
