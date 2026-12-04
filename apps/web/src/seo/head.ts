@@ -60,10 +60,13 @@ function upsertLink(rel: string, href: string, extra?: Record<string, string>): 
 }
 
 function syncHreflang(origin: string, route: string): void {
-  for (const stale of document.head.querySelectorAll('link[data-seo-hreflang]')) stale.remove();
+  // Remove the prerendered tags too: they carry no marker, and leaving them
+  // produced two `en` and two `x-default` alternates after React mounted.
+  for (const stale of document.head.querySelectorAll('link[rel="alternate"][hreflang]')) {
+    stale.remove();
+  }
   const url = absoluteUrl(route, origin);
   const entries: Array<[string, string]> = [
-    ['en', url],
     ['en', url],
     ['x-default', url],
   ];
@@ -72,7 +75,6 @@ function syncHreflang(origin: string, route: string): void {
     link.rel = 'alternate';
     link.hreflang = lang;
     link.href = href;
-    link.dataset.seoHreflang = 'true';
     document.head.appendChild(link);
   }
 }

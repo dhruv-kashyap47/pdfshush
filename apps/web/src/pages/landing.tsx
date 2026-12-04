@@ -40,7 +40,6 @@ function LandingPageView({ page }: { page: (typeof LANDING_BY_PATH)[string] }) {
           description: page.description,
           route: page.path,
           image: page.image,
-          type: 'Article',
         },
         SITE_ORIGIN,
       ),

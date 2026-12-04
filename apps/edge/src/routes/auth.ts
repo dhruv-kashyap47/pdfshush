@@ -13,10 +13,12 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { AppEnv } from '../app-env.js';
 import { D1AuthStore } from '../db/auth-store.js';
 import { GoogleOidc, GoogleOidcError, googleConfig } from '../auth/oidc.js';
-import { randomToken } from '../lib/crypto.js';
+import { randomToken, sha256Hex, tokensMatch } from '../lib/crypto.js';
 import { underHourlyLimit } from '../lib/rate-limit.js';
 import {
   CSRF_COOKIE,
+  OAUTH_STATE_COOKIE,
+  OAUTH_STATE_TTL_SECONDS,
   SESSION_COOKIE,
   SESSION_TTL_MS,
   cookieSecure,
@@ -56,6 +58,7 @@ authRoutes.get('/api/auth/google/start', async (c) => {
   const codeVerifier = randomToken(32);
   const nonce = randomToken(16);
   const returnTo = safeReturnTo(c.req.query('returnTo'));
+  const secure = cookieSecure(c.env);
 
   try {
     await new D1AuthStore(c.env.DB).startTransaction({ state, codeVerifier, nonce, returnTo });
@@ -63,6 +66,19 @@ authRoutes.get('/api/auth/google/start', async (c) => {
     console.error('could not store the auth transaction', error);
     return fail(c, 503, 'auth_store', 'Sign-in is temporarily unavailable.');
   }
+
+  // A random `state` alone protects the transaction from forgery, but not from
+  // login CSRF: an attacker can finish their own sign-in, capture the callback
+  // URL and send it to a victim. Binding a hash of the state to the initiating
+  // browser makes that callback useless anywhere else. Only the hash is stored
+  // in the cookie, so a cookie leak does not reveal a usable state.
+  setCookie(c, OAUTH_STATE_COOKIE, await sha256Hex(state), {
+    httpOnly: true,
+    sameSite: 'Lax',
+    secure,
+    path: '/',
+    maxAge: OAUTH_STATE_TTL_SECONDS,
+  });
 
   const oidc = new GoogleOidc(config);
   return c.redirect(await oidc.authorizationUrl({ state, codeVerifier, nonce }), 302);
@@ -75,7 +91,27 @@ authRoutes.get('/api/auth/callback', async (c) => {
 
   const store = new D1AuthStore(c.env.DB);
   const origin = webOrigin(c.env, c.req.url);
+
+  const failTo = (reason: string, returnTo = '/') => {
+    const url = new URL(safeReturnTo(returnTo), origin);
+    url.searchParams.set('auth', 'error');
+    url.searchParams.set('reason', reason);
+    return c.redirect(url.toString(), 302);
+  };
+
   const state = c.req.query('state') ?? '';
+  const boundHash = getCookie(c, OAUTH_STATE_COOKIE) ?? '';
+  // The transaction may only be redeemed by the browser that started it. This
+  // is the lock that stops login CSRF: a callback URL stolen from another
+  // visitor cannot install a session in this one. The cookie holds a hash, so
+  // comparing the incoming state against it never exposes the state itself.
+  const bound = state.length > 0 && boundHash.length > 0 &&
+    tokensMatch(boundHash, await sha256Hex(state));
+  if (!bound) {
+    deleteCookie(c, OAUTH_STATE_COOKIE, { path: '/' });
+    return failTo('invalid_request');
+  }
+  deleteCookie(c, OAUTH_STATE_COOKIE, { path: '/' });
 
   // Taking it consumes it, so a cancelled or failed callback cannot be replayed.
   // Its stored return path is still the best destination: a failed sign-in from
@@ -87,17 +123,10 @@ authRoutes.get('/api/auth/callback', async (c) => {
       })
     : undefined;
 
-  const failTo = (reason: string, returnTo = '/') => {
-    const url = new URL(safeReturnTo(returnTo), origin);
-    url.searchParams.set('auth', 'error');
-    url.searchParams.set('reason', reason);
-    return c.redirect(url.toString(), 302);
-  };
-
   if (c.req.query('error')) return failTo('cancelled', transaction?.returnTo ?? '/');
 
   const code = c.req.query('code') ?? '';
-  if (!code || !state) return failTo('invalid_request', transaction?.returnTo ?? '/');
+  if (!code) return failTo('invalid_request', transaction?.returnTo ?? '/');
   if (!transaction) return failTo('expired');
 
   let profile;

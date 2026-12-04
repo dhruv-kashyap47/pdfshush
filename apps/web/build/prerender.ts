@@ -78,49 +78,6 @@ const DEFAULT_ORIGIN = SITE_ORIGIN;
 /** Live tools get indexable pages; a not-built or archived page is not a search result. */
 const NOT_INDEXABLE = new Set(['/account']);
 
-/**
- * Honest metadata for the seven tools this origin declined. They stay
- * `noindex`; the titles are still unique and descriptive so a visitor who
- * follows an old link sees a real page rather than a generic notice.
- */
-const DECLINED_SEO: Record<string, { title: string; description: string }> = {
-  'pdf-to-word': {
-    title: 'PDF to Word Converter – Status and Alternatives | PDFShush',
-    description:
-      'PDF to Word is not live on this origin. This page explains the status and points to PDF to Text and other working alternatives. No fake download button.',
-  },
-  'pdf-to-excel': {
-    title: 'PDF to Excel Converter – Status and Alternatives | PDFShush',
-    description:
-      'PDF to Excel is not live on this origin. This page explains the status and points to PDF to Text, table extraction and working alternatives. No fake download.',
-  },
-  'pdf-to-ppt': {
-    title: 'PDF to PowerPoint – Status and Alternatives | PDFShush',
-    description:
-      'PDF to PowerPoint is not live on this origin. This page explains the status and points to PDF to JPG and other working alternatives for slides. No fake download',
-  },
-  'word-to-pdf': {
-    title: 'Word to PDF Converter – Status and Alternatives | PDFShush',
-    description:
-      'Word to PDF is not live on this origin. This page explains the status and points to PDF to Text, JPG to PDF and the working alternatives. No fake download.',
-  },
-  'html-to-pdf': {
-    title: 'HTML to PDF Converter – Status and Alternatives | PDFShush',
-    description:
-      'HTML to PDF is not live on this origin. This page explains the status and points to PDF to Text and the working browser alternatives. No fake download.',
-  },
-  'sign-workflow': {
-    title: 'Sign and Route PDF – Status and Alternatives | PDFShush',
-    description:
-      'Sign and route is not live on this origin. This page explains the status and points to Fill & Sign and the working alternatives for collecting signatures.',
-  },
-  'convert-batch': {
-    title: 'Batch Convert PDF – Status and Alternatives | PDFShush',
-    description:
-      'Batch convert is not live on this origin. This page explains the status and points to Batch run, Compress PDF and the working alternatives for many files.',
-  },
-};
-
 function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
@@ -205,7 +162,10 @@ function header(): string {
 }
 
 function footer(): string {
-  return `<footer class="pre-footer"><a href="/">Home</a><a href="/compress-pdf">Compress PDF</a><a href="/merge-pdf">Merge PDF</a><a href="/split-pdf">Split PDF</a><a href="/pdf-to-jpg">PDF to JPG</a><a href="/jpg-to-pdf">JPG to PDF</a><a href="/unlock-pdf">Unlock PDF</a><a href="/pdf-dark-mode">Dark mode</a><a href="/pdf-tools-no-signup">No signup</a><a href="/trust">How privacy is proven</a><a href="/privacy">Privacy policy</a><a href="/terms">Terms</a><a href="/about">About</a><a href="/contact">Contact</a><a href="/status">Status</a><p>PDFShush runs in your browser. Files are not uploaded for client-side tools.</p></footer>`;
+  // Mirrors the React footer's crawlable link set. A prerendered document is
+  // what a crawler reads before JavaScript, so every indexable secondary page
+  // (verifier, pricing, sponsor, guides, brand page) needs an in-bound link here.
+  return `<footer class="pre-footer"><a href="/">Home</a><a href="/compress-pdf">Compress PDF</a><a href="/merge-pdf">Merge PDF</a><a href="/split-pdf">Split PDF</a><a href="/pdf-to-jpg">PDF to JPG</a><a href="/jpg-to-pdf">JPG to PDF</a><a href="/unlock-pdf">Unlock PDF</a><a href="/pdf-dark-mode">Dark mode</a><a href="/pdf-tools-no-signup">No signup</a><a href="/guides">Guides</a><a href="/pdfshush">What is PDFShush</a><a href="/verify">Verify a redaction</a><a href="/trust">How privacy is proven</a><a href="/pricing">Pricing</a><a href="/sponsor">Sponsor</a><a href="/privacy">Privacy policy</a><a href="/terms">Terms</a><a href="/about">About</a><a href="/contact">Contact</a><a href="/status">Status</a><p>PDFShush runs in your browser. Files are not uploaded for client-side tools.</p></footer>`;
 }
 
 function relatedTools(tool: ToolEntry, tools: ToolEntry[]): ToolEntry[] {
@@ -506,13 +466,23 @@ function withHead(
 }
 
 function notFoundDocument(template: string): string {
-  return template
+  // Start from the base document and remove *every* route-owned head tag. A 404
+  // that keeps the homepage canonical tells Google the missing URL is an
+  // "alternate page with proper canonical tag" instead of a 404.
+  const clean = template
+    .replace(/<link rel="canonical"[^>]*>\s*/g, '')
+    .replace(/<link rel="alternate"[^>]*hreflang[^>]*>\s*/g, '')
+    .replace(/<meta\s+property="og:[^"]*"[^>]*>\s*/g, '')
+    .replace(/<meta\s+name="twitter:[^"]*"[^>]*>\s*/g, '')
+    .replace(/<meta\s+name="keywords"[^>]*>\s*/g, '')
+    .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>\s*/g, '');
+  return clean
     .replace(/<title>[\s\S]*?<\/title>/, '<title>Page not found | PDFShush</title>')
     .replace(
       /<meta\s+name="description"[^>]*>/,
       '<meta name="description" content="This page does not exist. The full PDFShush catalog is one click away." />',
     )
-    .replace(/<meta\s+name="robots"[^>]*>/, '<meta name="robots" content="noindex, follow" />')
+    .replace(/<meta\s+name="robots"[^>]*>/, '<meta name="robots" content="noindex, nofollow" />')
     .replace(
       '<div id="root"></div>',
       `<div id="root">${simplePage(
@@ -652,11 +622,11 @@ export function prerenderPlugin(options: PrerenderOptions): Plugin {
           route: '/about',
           title: 'About PDFShush – Free, Private, Open-Source PDF Tools',
           description:
-            'Why PDFShush exists: ordinary PDF tasks should not require uploading the document. An independent, open-source workspace with 51 live client-side tools.',
+            'Why PDFShush exists: ordinary PDF tasks should not require uploading the document. An independent, open-source workspace with 54 live tools you can audit.',
           html: simplePage(
             'About PDFShush',
             'PDF tools without the upload.',
-            'An independent, open-source PDF workspace. The browser does the work; the catalog is honest about the seven tools it declined; the server tier is parked rather than offered and left to fail.',
+            'An independent, open-source PDF workspace. The browser does the work; the catalog is honest about the four server-tier surfaces it archived; those surfaces are explained rather than offered and left to fail.',
           ),
           image: '/og/home.png',
           imageAlt: 'About PDFShush – an open-source PDF workspace',
@@ -724,7 +694,7 @@ export function prerenderPlugin(options: PrerenderOptions): Plugin {
           route: '/status',
           title: 'Service Status - All Client PDF Tools Online | PDFShush',
           description:
-            'The static app and all 51 client-side PDF tools are operational. Accounts, workflows, the REST API and MCP are not deployed on this origin. No login needed.',
+            'The static app and all 54 live PDF tools are operational. Accounts, workflows, the REST API and MCP are not deployed on this origin. No login is needed.',
           html: simplePage(
             'Service status',
             'The static app and its client tools are operational.',
@@ -755,15 +725,11 @@ export function prerenderPlugin(options: PrerenderOptions): Plugin {
         ...tools.map((tool) => {
           const seo = TOOL_SEO[tool.slug] ?? toolSeoFor(tool.slug, tool.name, tool.description);
           const archivedMeta = tool.archived ? ARCHIVED_COPY[tool.slug] : undefined;
-          const meta = tool.live
-            ? seo
-            : archivedMeta
-              ? {
-                  ...seo,
-                  title: archivedMeta.title,
-                  description: archivedMeta.description,
-                }
-              : { ...seo, ...(DECLINED_SEO[tool.slug] ?? {}) };
+          // Every non-live catalog entry is archived; there are no declined
+          // tool pages on this deployment, so there is no third metadata path.
+          const meta = archivedMeta
+            ? { ...seo, title: archivedMeta.title, description: archivedMeta.description }
+            : seo;
           return {
             route: `/tools/${tool.slug}`,
             title: meta.title,
@@ -900,7 +866,6 @@ export function prerenderPlugin(options: PrerenderOptions): Plugin {
                 description: entry.description,
                 route: entry.route,
                 image: entry.image,
-                type: 'Article',
               },
               origin,
             ),

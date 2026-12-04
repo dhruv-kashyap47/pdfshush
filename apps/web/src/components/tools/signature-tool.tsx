@@ -128,9 +128,13 @@ export function SignatureTool() {
                       className="flex size-8 touch-manipulation items-center justify-center rounded-full bg-card text-muted-foreground opacity-80 ring-1 ring-black/10 transition-opacity duration-200 hover:opacity-100 hover:text-destructive focus-visible:opacity-100 sm:size-7 dark:ring-white/15"
                       data-testid="signature-delete"
                       onClick={() => {
-                        void deleteSignature(asset.id).then(() => {
-                          toast.success('Deleted from this device.');
-                        });
+                        void deleteSignature(asset.id)
+                          .then(() => {
+                            toast.success('Deleted from this device.');
+                          })
+                          .catch(() => {
+                            toast.error('Could not delete this signature from this device.');
+                          });
                       }}
                     >
                       <Trash2 className="size-4 sm:size-3.5" aria-hidden />

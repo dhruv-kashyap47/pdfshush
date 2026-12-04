@@ -12,7 +12,7 @@ export function StatusPage() {
       <InfoSection id="operational" title="Operational now">
         <ul className="list-disc space-y-2 pl-5">
           <li>The app shell, prerendered tool pages, sitemap and robots file are served over HTTPS.</li>
-          <li>All 48 live client-side tools run in the browser.</li>
+          <li>All 54 live tools are available; every tool except HTML to PDF runs in the browser.</li>
           <li>The editor, redaction, OCR, signatures and offline app shell are available.</li>
           <li>The redaction verifier is available for any exported PDF.</li>
           <li>The optional Worker answers `/api/health` and `/api/capabilities` from Cloudflare.</li>

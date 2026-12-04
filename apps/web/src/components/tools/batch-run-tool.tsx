@@ -179,7 +179,7 @@ export function BatchRunTool() {
       <ResultPanel
         fileName={result.zipName}
         sizeBytes={result.sizeBytes}
-        onDownload={() => downloadBytes(result.zip, result.zipName)}
+        onDownload={() => downloadBytes(result.zip, result.zipName, 'application/zip')}
         onReset={() => {
           setResult(null);
           setFiles([]);

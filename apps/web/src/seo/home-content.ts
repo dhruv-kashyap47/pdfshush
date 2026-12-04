@@ -180,7 +180,7 @@ export const HOME_FAQS = [
   {
     question: 'Are PDFShush tools really free?',
     answer:
-      'Yes. All 48 browser tools are free with no task limit, no watermark and no account. Workflows, the REST API and MCP are archived with the server tier, so they are not offered here.',
+      'Yes. All 54 live tools are free with no task limit, no watermark and no account. Workflows, the REST API and MCP are archived with the server tier, so they are not offered here.',
   },
   {
     question: 'Do I need to sign up to use these PDF tools?',

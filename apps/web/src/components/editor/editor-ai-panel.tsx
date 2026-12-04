@@ -45,7 +45,8 @@ export interface EditorAiPanelProps {
   currentPage: number;
   onShowPage: (pageIndex: number) => void;
   onProposalsChange: (markers: EditorProposalMarker[], changedPages: number[], count: number) => void;
-  onApplyResult: (result: AiPlanApplyResult, pageCount: number) => void;
+  /** `remote` is true when the plan came from a provider, not local code. */
+  onApplyResult: (result: AiPlanApplyResult, pageCount: number, remote: boolean) => void;
   /** The editor's current text/paragraph selection, offered as model context. */
   selection?: { label: string; text: string } | null;
   disabled?: boolean;
@@ -258,7 +259,7 @@ export function EditorAiPanel({
       const outputPages = output.pageCount;
       active.clear();
       setRefused(null);
-      onApplyResult(output, outputPages);
+      onApplyResult(output, outputPages, effectiveMode === 'managed');
     } catch (cause) {
       if (controller.signal.aborted) return;
       const message = cause instanceof Error ? cause.message : String(cause);
@@ -270,7 +271,7 @@ export function EditorAiPanel({
       applyAbort.current = null;
       setApplyStep(null);
     }
-  }, [classifyRefusal, doc, editor, file, onApplyResult]);
+  }, [classifyRefusal, doc, editor, effectiveMode, file, onApplyResult]);
 
   const retryWithoutFailed = useCallback(() => {
     const active = editor;

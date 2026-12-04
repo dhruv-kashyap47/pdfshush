@@ -132,6 +132,17 @@ describe('service worker navigation caching', () => {
     expect([...cache.entries.keys()]).toEqual([`${ORIGIN}/index.html`]);
   });
 
+  it('does not dress a signing URL up as a usable offline app shell', async () => {
+    const cache = makeCache({
+      [`${ORIGIN}/index.html`]: { body: '<title>Shell</title>', status: 200 },
+      [`${ORIGIN}/`]: { body: '<title>Home</title>', status: 200 },
+    });
+    const handler = await loadWorker(cache);
+    const response = await navigationEvent(handler, '/sign/token_abcdefghijklmnop');
+    expect(response.status).toBe(503);
+    expect(await response.text()).toContain('Not available offline');
+  });
+
   it('answers a fully cold offline navigation with 503, not a hang', async () => {
     const cache = makeCache();
     const handler = await loadWorker(cache);

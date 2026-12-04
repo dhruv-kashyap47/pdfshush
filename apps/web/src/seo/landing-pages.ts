@@ -835,7 +835,7 @@ export const LANDING_PAGES: LandingPage[] = [
         heading: 'Private PDF tools in the browser',
         paragraphs: [
           'Client-side tools parse and rebuild the file in a worker inside the tab. There is no upload request for the document, and the Content-Security-Policy has no origin a client tool could send it to. You can check this yourself in the browser Network tab: run a merge and watch that no file body leaves the page. The trust page and the verifier exist so the claim can be tested rather than believed.',
-          'The exceptions are stated, not hidden: Workflows, the REST API and the MCP server are server-run by design and say so on their pages, with a quota and a one-hour deletion window.',
+          'The exceptions are stated, not hidden: HTML to PDF sends the HTML you paste to a rendering service, and the managed AI trial sends the text you choose. Workflows, the REST API and the MCP server are archived on this deployment and their pages say so.',
         ],
       },
       {
@@ -865,7 +865,7 @@ export const LANDING_PAGES: LandingPage[] = [
       {
         question: 'Are my files uploaded to a server?',
         answer:
-          'Not for client-side tools. The document is processed in the browser. Workflows, the REST API and MCP are server-run and state their retention window on their own pages.',
+          'Not for client-side tools. The document is processed in the browser. The managed AI trial sends only the text you choose, and HTML to PDF uploads the HTML for rendering; both say so before you start.',
       },
       {
         question: 'Is PDFShush an iLovePDF or Smallpdf alternative?',
@@ -1194,7 +1194,7 @@ export const LANDING_PAGES: LandingPage[] = [
       {
         heading: 'Privacy that can be checked',
         paragraphs: [
-          'The Content-Security-Policy is part of the build and has no origin a client tool could upload to. The service worker keeps the shell available offline, the trust page reports the live policy, and the redaction verifier prints a SHA-256 receipt for the output. If a surface is server-run — workflows, the REST API, the MCP server — its page says so and gives the quota and deletion window.',
+          'The Content-Security-Policy is part of the build and has no origin a client tool could upload to. The service worker keeps the shell available offline, the trust page reports the live policy, and the redaction verifier prints a SHA-256 receipt for the output. The server-backed surfaces — workflows, the REST API and the MCP server — are archived here, and their pages say so instead of offering a control that cannot work.',
         ],
       },
     ],
@@ -1217,7 +1217,7 @@ export const LANDING_PAGES: LandingPage[] = [
       {
         question: 'Does PDFShush upload my files?',
         answer:
-          'Not for client-side tools. The document is processed in the browser. Workflows, the REST API and MCP are server-run by design and state their retention window.',
+          'Not for client-side tools. The document is processed in the browser. Managed AI and HTML to PDF are the two server-backed exceptions, and both say so before you start.',
       },
       {
         question: 'Is PDFShush open source?',

@@ -66,7 +66,18 @@ check('sitemap is served as XML', sitemap.status === 200 && sitemap.body.include
 
 const robots = await text('/robots.txt');
 check('robots.txt points at the sitemap', robots.body.includes(`Sitemap: ${origin}/sitemap.xml`));
-check('robots.txt keeps /account out', robots.body.includes('Disallow: /account'));
+// /account is noindex in the document itself. Blocking it in robots.txt hid
+// that directive from Googlebot and caused "Indexed, though blocked by robots.txt".
+check(
+  'robots.txt lets Googlebot see the /account noindex directive',
+  !/Disallow:\s*\/account\b/.test(robots.body),
+);
+check('robots.txt still keeps /api/ out', robots.body.includes('Disallow: /api/'));
+const account = await text('/account');
+check(
+  '/account itself still says noindex',
+  /<meta name="robots" content="noindex/.test(account.body),
+);
 
 /* The public information pages are part of the launch surface. A crawler must
    get a real document, not the SPA shell, and the sitemap must list each one. */

@@ -6,8 +6,8 @@
  * `meta`, `delta`, `reasoning`, `tool`, `stop`, `usage`, `error`, `done`.
  *
  * Privacy: this is the one path where document text reaches the server. The
- * product's claim is therefore split — the 51 tools never upload anything, and
- * the AI panel says so plainly.
+ * product's claim is therefore split — the 54 live tools never upload anything
+ * through this path, and the AI panel says so plainly.
  *
  * Metering is per message (see `ai/budget.ts`), charged *before* the provider is
  * called so an aborted stream still costs its message. Charging after would let
@@ -240,7 +240,13 @@ async function subjectFor(
  */
 function errorShape(message: string): string {
   const head = message.split(':', 1)[0] ?? '';
-  return head.trim().slice(0, 80);
+  return head
+    // A provider can put the full request URL or a quoted body before the
+    // first colon too; neither belongs in a browser SSE event.
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/["'].*["']/g, '')
+    .trim()
+    .slice(0, 80);
 }
 
 aiRoutes.post('/api/ai/chat', async (c) => {
@@ -290,14 +296,18 @@ aiRoutes.post('/api/ai/chat', async (c) => {
   // still attempted when every other target is cooling.
   const attempts = orderTargets(targets);
 
-  // OpenCode Go requires a stable conversation id. The browser owns it; a
-  // missing or malformed header still gets a valid one for this request.
+  const { subject, plan, accountId } = await subjectFor(c);
+
+  // OpenCode Go needs a stable conversation id for continuity, but every
+  // managed caller here shares one deployment-owned API key. A client-chosen
+  // value would let two visitors read or contaminate the same provider-side
+  // conversation, so derive it from the metered subject as well. The browser can
+  // still ask for a *stable* thread; it just cannot claim someone else's.
   const requestedSession = (c.req.header('x-opencode-session') ?? '').trim();
-  const sessionId = /^[A-Za-z0-9._-]{8,128}$/.test(requestedSession)
+  const sessionSeed = /^[A-Za-z0-9._-]{8,128}$/.test(requestedSession)
     ? requestedSession
     : crypto.randomUUID();
-
-  const { subject, plan, accountId } = await subjectFor(c);
+  const sessionId = await sha256Hex(`${subject}:${sessionSeed}`);
   const spend = await spendAiMessage(c.env.DB, {
     subject,
     plan,
@@ -408,12 +418,13 @@ aiRoutes.post('/api/ai/chat', async (c) => {
           : new Error('Every managed AI provider failed.');
       } catch (error) {
         const raw = error instanceof Error ? error.message : 'The AI request failed.';
-        // The caller gets the detailed, key-redacted message: it is their own
-        // request being quoted back. The log gets the shape only.
-        let message = raw;
+        // Upstream errors can echo internal URLs or configuration details. The
+        // browser gets only the structural shape; full detail stays in logs.
+        let shape = errorShape(raw);
         for (const secret of new Set(targets.map((target) => target.apiKey))) {
-          message = redactSecrets(message, secret);
+          shape = redactSecrets(shape, secret);
         }
+        const message = shape || 'The AI request failed.';
         console.warn('managed ai stream failed', {
           feature,
           attempts: attempted,

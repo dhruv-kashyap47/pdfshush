@@ -32,7 +32,11 @@ export function robotsTxtFor(origin: string): string {
   return [
     'User-agent: *',
     'Allow: /',
-    'Disallow: /account',
+    // `/account` used to be disallowed here as well as carrying `noindex`.
+    // That combination is self-defeating: Googlebot cannot see the noindex
+    // directive on a disallowed URL, so a linked account URL stayed in the
+    // index. Keep the page crawlable and let its own `noindex, follow` do the
+    // work. `/api/` has no HTML pages and stays blocked.
     'Disallow: /api/',
     `Sitemap: ${origin}/sitemap.xml`,
     '',

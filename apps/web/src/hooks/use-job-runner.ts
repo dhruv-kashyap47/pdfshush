@@ -108,7 +108,9 @@ export function useJobRunner<T>(slug: string) {
   const reset = useCallback(() => {
     runIdRef.current += 1;
     controllerRef.current?.abort();
-    setState({ status: 'idle' });
+    // Cancel already guards its state write; reset must too, or a late reset
+    // from an unmounted tool page writes into a dead component.
+    if (mountedRef.current) setState({ status: 'idle' });
   }, []);
 
   return { state, run, cancel, reset };

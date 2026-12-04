@@ -109,6 +109,22 @@ describe('HTML to PDF', () => {
     expect((calls[0]!.body.rejectResourceTypes as string[]).includes('image')).toBe(true);
   });
 
+  it('refuses an oversized renderer response instead of buffering it', async () => {
+    stubProvider(
+      async () =>
+        new Response('%PDF-1.7', {
+          status: 200,
+          headers: {
+            'content-type': 'application/pdf',
+            'content-length': String(30 * 1024 * 1024 + 1),
+          },
+        }),
+    );
+    const response = await post({ html: '<p>Hello</p>' });
+    expect(response.status).toBe(502);
+    expect(((await response.json()) as { code: string }).code).toBe('browser_failed');
+  });
+
   it('limits one conversion per IP per 10 seconds', async () => {
     stubProvider();
     expect((await post({ html: '<p>One</p>' })).status).toBe(200);

@@ -86,8 +86,12 @@ const origin = (first(homeHtml, /<link rel="canonical" href="([^"]+)"/) ?? 'http
 
 const titles = new Map();
 const descriptions = new Map();
+const canonicals = new Map();
+const inbound = new Map();
 const sitemap = await readFile(path.join(DIST, 'sitemap.xml'), 'utf8');
 const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+const sitemapRoutes = new Set(sitemapUrls.map((url) => url.replace(origin, '') || '/'));
+for (const route of sitemapRoutes) inbound.set(route, new Set());
 
 console.log(`\n== Seeded pages: ${pages.length} ==`);
 
@@ -128,6 +132,24 @@ for (const page of pages) {
   else {
     const expected = `${origin}${label === '/' ? '/' : label}`;
     if (canonical !== expected) fail(`${label} canonical`, `${canonical} != ${expected}`);
+    if (canonicals.has(canonical)) {
+      fail(`${label} duplicate canonical`, `also ${canonicals.get(canonical)}`);
+    }
+    canonicals.set(canonical, label);
+  }
+
+  // One en and one x-default. The SPA head hook now replaces the prerendered
+  // tags; duplicates were a regression that this check pins down.
+  const enHreflang = (html.match(/hreflang="en"/g) ?? []).length;
+  const xHreflang = (html.match(/hreflang="x-default"/g) ?? []).length;
+  if (enHreflang !== 1) fail(`${label} has one en hreflang`, `${enHreflang}`);
+  if (xHreflang !== 1) fail(`${label} has one x-default hreflang`, `${xHreflang}`);
+
+  // Crawler-visible internal links: a sitemap page with no inbound link is an
+  // orphan and a common reason for "Crawled – currently not indexed".
+  for (const link of html.matchAll(/href="(\/[^"#?]*)"/g)) {
+    const target = link[1]?.split('#')[0] || '/';
+    if (inbound.has(target) && target !== label) inbound.get(target).add(label);
   }
 
   if (!robots) fail(`${label} has robots`);
@@ -212,6 +234,11 @@ for (const page of pages) {
 pass(`pages audited`, `${pages.length}`);
 pass(`unique titles`, `${titles.size}`);
 pass(`unique descriptions`, `${descriptions.size}`);
+pass(`unique canonicals`, `${canonicals.size}`);
+
+for (const [route, sources] of inbound) {
+  if (sources.size === 0 && route !== '/') fail(`${route || '/'} is an orphan (no internal link)`);
+}
 
 // Sitemap: every URL must resolve to a generated file (flat `.html`).
 let missing = 0;
@@ -229,7 +256,21 @@ pass('sitemap URLs resolve', `${sitemapUrls.length - missing}/${sitemapUrls.leng
 
 const robotsTxt = await readFile(path.join(DIST, 'robots.txt'), 'utf8');
 if (!robotsTxt.includes(`Sitemap: ${origin}/sitemap.xml`)) fail('robots.txt sitemap origin');
-if (!robotsTxt.includes('Disallow: /account')) fail('robots.txt disallows /account');
+if (/Disallow:\s*\/account\b/.test(robotsTxt)) {
+  fail('robots.txt blocks /account, hiding its noindex directive from crawlers');
+}
+if (!robotsTxt.includes('Disallow: /api/')) fail('robots.txt keeps /api/ out of the index');
+
+// A missing URL served as the shell with the homepage canonical was the root
+// cause of GSC's "Alternate page with proper canonical tag". The production
+// asset router must return the real 404 document instead.
+const wrangler = await readFile(path.join(ROOT, 'wrangler.jsonc'), 'utf8');
+if (!/"not_found_handling"\s*:\s*"404-page"/.test(wrangler)) {
+  fail('wrangler.jsonc serves unknown URLs as a 404, not the SPA shell');
+}
+const notFoundHtml = await readFile(path.join(DIST, '404.html'), 'utf8');
+if (/<link rel="canonical"/.test(notFoundHtml)) fail('404.html carries a canonical');
+if (!/noindex/.test(notFoundHtml)) fail('404.html is noindex');
 
 const types = ['Organization', 'WebSite', 'SearchAction', 'FAQPage'];
 for (const type of types) {

@@ -40,6 +40,7 @@ const FOOTER_COLUMNS: { title: string; links: { label: string; to?: string; soon
   {
     title: 'Company',
     links: [
+      { label: 'What is PDFShush', to: '/pdfshush' },
       { label: 'About', to: '/about' },
       { label: 'Contact', to: '/contact' },
       { label: 'Sponsor us', to: '/sponsor' },

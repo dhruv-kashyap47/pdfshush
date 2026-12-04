@@ -91,40 +91,9 @@ export function HtmlToPdfTool() {
   };
 
   const run = async () => {
+    // Set the lock before the first await: a fast double-click in upload mode
+    // must not fire two POSTs at a quota-limited endpoint.
     if (busy) return;
-    let source = html;
-    if (mode === 'upload') {
-      if (!file) {
-        setError({
-          kind: 'empty',
-          title: 'Choose an HTML file',
-          message: 'Pick an .html or .htm file, or switch to paste mode.',
-          quota: false,
-        });
-        return;
-      }
-      source = await readHtmlFile(file);
-    }
-    if (source.trim().length === 0) {
-      setError({
-        kind: 'empty',
-        title: 'Nothing to render',
-        message: 'Paste some HTML or choose an .html file with visible content.',
-        quota: false,
-      });
-      return;
-    }
-    const bytes = htmlByteLength(source);
-    if (bytes > HTML_TO_PDF_LIMITS.maxHtmlBytes) {
-      setError({
-        kind: 'too_large',
-        title: 'This HTML is too large',
-        message: `That is ${formatBytes(bytes)}; the limit is ${formatBytes(HTML_TO_PDF_LIMITS.maxHtmlBytes)}. Remove large inline images or split the document.`,
-        quota: false,
-      });
-      return;
-    }
-
     const controller = new AbortController();
     abortRef.current = controller;
     setBusy(true);
@@ -132,6 +101,41 @@ export function HtmlToPdfTool() {
     setOutput(null);
 
     try {
+      let source = html;
+      if (mode === 'upload') {
+        if (!file) {
+          setError({
+            kind: 'empty',
+            title: 'Choose an HTML file',
+            message: 'Pick an .html or .htm file, or switch to paste mode.',
+            quota: false,
+          });
+          return;
+        }
+        // A file read can fail (unreadable/detached file). It belongs inside
+        // the same error boundary as the request, not before it.
+        source = await readHtmlFile(file);
+      }
+      if (source.trim().length === 0) {
+        setError({
+          kind: 'empty',
+          title: 'Nothing to render',
+          message: 'Paste some HTML or choose an .html file with visible content.',
+          quota: false,
+        });
+        return;
+      }
+      const bytes = htmlByteLength(source);
+      if (bytes > HTML_TO_PDF_LIMITS.maxHtmlBytes) {
+        setError({
+          kind: 'too_large',
+          title: 'This HTML is too large',
+          message: `That is ${formatBytes(bytes)}; the limit is ${formatBytes(HTML_TO_PDF_LIMITS.maxHtmlBytes)}. Remove large inline images or split the document.`,
+          quota: false,
+        });
+        return;
+      }
+
       const response = await fetch('/api/html-to-pdf', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },

@@ -210,7 +210,11 @@ export function ResizeTool() {
                   disabled={running}
                   onChange={(event) => {
                     const next = Number.parseInt(event.target.value, 10);
-                    setPercent(Number.isFinite(next) ? next : 100);
+                    const value = Number.isFinite(next) ? next : 100;
+                    setPercent(value);
+                    // Typing is a choice too. Without this, keyboard users
+                    // type a scale but the request still uses the A4 preset.
+                    setChoice({ kind: 'percent', percent: value });
                   }}
                   onClick={() => setChoice({ kind: 'percent', percent })}
                   className="w-24 tabular-nums"

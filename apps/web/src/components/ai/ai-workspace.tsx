@@ -525,6 +525,7 @@ export function AiWorkspace({ variant, autoPrompt }: AiWorkspaceProps) {
           sizeBytes={result.data.byteLength}
           onDownload={() => downloadBytes(result.data, result.name)}
           onReset={reset}
+          local={effectiveMode !== 'managed'}
           footerNote="Applied through the editing engine: replaced and erased text was rewritten in the document's own runs (covered and redrawn only where a rewrite was impossible), overlay edits were drawn, page changes were rebuilt, and the result was re-parsed and re-extracted before being offered for download."
         />
       </div>

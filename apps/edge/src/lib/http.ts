@@ -13,6 +13,14 @@ import { tokensMatch } from './crypto.js';
 export const SESSION_COOKIE = 'pdfshush_session';
 export const CSRF_COOKIE = 'pdfshush_csrf';
 export const CSRF_HEADER = 'x-csrf-token';
+/**
+ * Binds an OAuth transaction to the browser that started it. The value is a
+ * hash of `state`, not the state itself: a leaked cookie cannot be replayed as
+ * the state in a callback URL. See `/api/auth/google/start` and `/callback`.
+ */
+export const OAUTH_STATE_COOKIE = 'pdfshush_oauth_state';
+/** Matches the ten-minute lifetime of an `auth_transactions` row. */
+export const OAUTH_STATE_TTL_SECONDS = 10 * 60;
 
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -218,7 +226,7 @@ export async function readTextLimited(
  * transcoded before they are hashed or stored.
  */
 export async function readBytesLimited(
-  request: Request,
+  request: { headers: Headers; body: ReadableStream<Uint8Array> | null },
   maxBytes: number,
 ): Promise<Uint8Array | undefined> {
   const declared = Number(request.headers.get('content-length') ?? '');

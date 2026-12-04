@@ -11,6 +11,35 @@ import { buildCsp } from './src/lib/csp.ts';
 import { OCR_LANGUAGES } from '@pdfshush/pdf-core/ocr/languages';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
+const nodeRequire = createRequire(import.meta.url);
+const OCR_VARIANT = '4.0.0_best_int';
+
+/**
+ * The OCR model/font paths are intentionally stable so browsers don't
+ * re-download megabytes on every deploy. Their *bytes* therefore have to be part
+ * of the service-worker build id, or a model-only upgrade leaves an installed
+ * app serving the old model from `cacheFirst` forever.
+ */
+function ocrAssetFiles(): string[] {
+  const files: string[] = [];
+  for (const language of OCR_LANGUAGES) {
+    try {
+      const pkg = nodeRequire.resolve(`@tesseract.js-data/${language.code}/package.json`);
+      const file = path.join(path.dirname(pkg), OCR_VARIANT, `${language.code}.traineddata.gz`);
+      if (existsSync(file)) files.push(file);
+    } catch {
+      // The emitting plugin reports the real build error with a full message.
+    }
+  }
+  try {
+    const pkg = nodeRequire.resolve('dejavu-fonts-ttf/package.json');
+    const font = path.join(path.dirname(pkg), 'ttf', 'DejaVuSans.ttf');
+    if (existsSync(font)) files.push(font);
+  } catch {
+    // Same: let the emitting plugin own the failure.
+  }
+  return files;
+}
 
 /**
  * The Content-Security-Policy is part of the product, not of a deploy config:
@@ -107,7 +136,9 @@ function cspPlugin(extraOrigins: readonly string[]): Plugin {
  * stable name. Those are copied to `dist` rather than emitted into the bundle,
  * so a repainted icon or an edited manifest changes no bundle key at all; with
  * the bundle keys alone the new worker would be byte-identical to the old one,
- * never install, and leave an installed app on the previous artwork.
+ * never install, and leave an installed app on the previous artwork. The OCR
+ * models and text-layer face are hashed too: their URLs are stable by design,
+ * so a dependency-only update would otherwise be invisible to this version.
  */
 function serviceWorkerPlugin(): Plugin {
   const SHELL_FILES = [
@@ -130,6 +161,7 @@ function serviceWorkerPlugin(): Plugin {
         // distinct input, so its removal changes the id too.
         hash.update(existsSync(absolute) ? readFileSync(absolute) : Buffer.from(file));
       }
+      for (const file of ocrAssetFiles()) hash.update(readFileSync(file));
       const buildId = hash.digest('hex').slice(0, 12);
       const source = readFileSync(path.resolve(rootDir, 'service-worker.js'), 'utf8');
       this.emitFile({
@@ -352,8 +384,8 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       guidesPlugin(rootDir),
       cspPlugin(extraCspOrigins),
-      serviceWorkerPlugin(),
       ocrAssetsPlugin(),
+      serviceWorkerPlugin(),
       previewAsset404Plugin(),
       prerenderPlugin({
         rootDir,

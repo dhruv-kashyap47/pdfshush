@@ -62,11 +62,24 @@ if (!redirect) {
   note('GOOGLE_REDIRECT_URI is unset; sign-in will stay hidden.');
 }
 
+// Session cookies carry a signed-in identity. A single-character change to
+// "false" would silently send them over plain HTTP, so fail the deploy before
+// it can ship rather than relying on a review to notice.
+if (!/"SESSION_COOKIE_SECURE"\s*:\s*"true"/.test(wrangler)) {
+  fail('wrangler.jsonc must set "SESSION_COOKIE_SECURE": "true" for production.');
+}
+
 if (!/^VITE_SERVER_API=on$/m.test(production)) {
   fail('apps/web/.env.production must build the Worker shape: VITE_SERVER_API=on.');
 }
 if (!/^VITE_SITE_ORIGIN=https:\/\/pdfshush\.com$/m.test(production)) {
   fail('apps/web/.env.production must set VITE_SITE_ORIGIN=https://pdfshush.com.');
+}
+// Unknown URLs must be real 404s. The SPA fallback used to serve index.html
+// with the homepage canonical at 200, which GSC reports as an alternate page
+// with a proper canonical tag.
+if (!/"not_found_handling"\s*:\s*"404-page"/.test(wrangler)) {
+  fail('wrangler.jsonc must set "not_found_handling": "404-page" so unknown URLs are 404s.');
 }
 
 /*

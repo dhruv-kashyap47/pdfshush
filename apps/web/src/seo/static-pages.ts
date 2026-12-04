@@ -17,14 +17,10 @@ export interface StaticPageHead {
 }
 
 export const STATIC_PAGE_META: Record<string, StaticPageHead> = {
-  '/workflows': {
-    title: 'PDF Workflows – Automate and Re-Run PDF Tasks | PDFShush',
-    description:
-      'Chain PDF tools into a saved workflow recipe and re-run it on new files. Workflows are server-run, with a stated quota and a one-hour deletion window.',
-    image: '/og/workflows.png',
-    imageAlt: 'PDFShush workflows – chain PDF tools and re-run them',
-    keywords: ['pdf workflow', 'automate pdf tasks', 'pdf pipeline'],
-  },
+  // `/workflows` is a legacy redirect to the archived `/tools/workflows` page.
+  // It deliberately has no entry here: giving it "live workflow" metadata
+  // before the redirect is what made the crawler see three different identities
+  // for one URL.
   '/trust': {
     title: 'How PDFShush Proves Privacy – Live Proof | PDFShush',
     description:
@@ -60,7 +56,7 @@ export const STATIC_PAGE_META: Record<string, StaticPageHead> = {
   '/about': {
     title: 'About PDFShush – Free, Private, Open-Source PDF Tools',
     description:
-      'Why PDFShush exists: ordinary PDF tasks should not require uploading the document. An independent, open-source workspace with 48 live client-side tools.',
+      'Why PDFShush exists: ordinary PDF tasks should not require uploading the document. An independent, open-source workspace with 54 live tools you can audit.',
     image: '/og/home.png',
     imageAlt: 'About PDFShush – an open-source PDF workspace',
     keywords: ['about pdfshush', 'open source pdf tools', 'private pdf workspace'],
@@ -92,7 +88,7 @@ export const STATIC_PAGE_META: Record<string, StaticPageHead> = {
   '/status': {
     title: 'Service Status – All Client PDF Tools Online | PDFShush',
     description:
-      'The static app and all 48 client-side PDF tools are operational. Workflows, the REST API and MCP are archived with the server tier and explained on their permanent pages. No login needed.',
+      'The static app and all 54 live PDF tools are operational. Workflows, the REST API and MCP are archived with the server tier and explained on their permanent pages. No login is needed.',
     image: '/og/home.png',
     imageAlt: 'PDFShush service status',
     keywords: ['pdfshush status', 'pdf tools status'],

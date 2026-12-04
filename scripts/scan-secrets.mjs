@@ -15,7 +15,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -87,14 +87,32 @@ const PLACEHOLDER =
 const ALLOW_MARKER = /(?:public-hygiene:\s*fixture|secret-scan:\s*allow)/i;
 
 /** Every tracked file, so an ignored local `.env` is not a finding. */
+function treeFiles(directory = ROOT, base = '') {
+  const files = [];
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const relative = base ? `${base}/${entry.name}` : entry.name;
+    const absolute = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      // Git skips untracked/ignored directories; a tarball must skip the same
+      // generated and private ones instead of silently scanning zero files.
+      if (isSkipped(relative)) continue;
+      files.push(...treeFiles(absolute, relative));
+    } else if (entry.isFile()) {
+      files.push(relative);
+    }
+  }
+  return files;
+}
+
 function trackedFiles() {
   try {
     const output = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' });
-    return output.split('\0').filter(Boolean);
+    const files = output.split('\0').filter(Boolean);
+    if (files.length > 0) return files;
   } catch {
-    // A source tarball without `.git`: fall back to the tree itself.
-    return [];
+    // Fall through: a source export has no `.git` but still needs scanning.
   }
+  return treeFiles();
 }
 
 function isSkipped(file) {
@@ -147,6 +165,10 @@ if (process.argv.includes('--self-test')) {
 
 const findings = [];
 const tracked = trackedFiles();
+if (tracked.length === 0) {
+  console.error('[secrets] no files to scan; failing closed instead of reporting a clean tree');
+  process.exit(1);
+}
 
 for (const sensitive of ['.env', '.env.local', '.dev.vars', 'wrangler.staging.jsonc']) {
   if (tracked.includes(sensitive) || tracked.some((file) => file.endsWith(`/${sensitive}`))) {

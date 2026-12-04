@@ -75,7 +75,7 @@ export function SplitByBookmarksTool() {
         fileName={result.zipName}
         pageCount={result.pageCount}
         sizeBytes={result.zip.byteLength}
-        onDownload={() => downloadBytes(result.zip, result.zipName)}
+        onDownload={() => downloadBytes(result.zip, result.zipName, 'application/zip')}
         onReset={() => {
           runner.reset();
           setFiles([]);

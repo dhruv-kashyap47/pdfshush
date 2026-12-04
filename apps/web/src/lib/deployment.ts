@@ -25,8 +25,8 @@
  * so once, in plain language, and it removes the controls that could only
  * fail: no sign-in button, no account panel, no workflow runner, no pdfshush AI,
  * and an API console that documents the surface without pretending it
- * is reachable. What is left is the product's real claim -- 48 tools that run
- * locally, with no upload and no account.
+ * is reachable. What is left is the product's real claim -- 54 live tools that
+ * run locally, with no upload and no account.
  */
 
 /** The two shapes a build can have. */

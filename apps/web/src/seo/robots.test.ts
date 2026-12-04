@@ -45,9 +45,15 @@ describe('robotsTxtFor', () => {
     const robots = robotsTxtFor('https://pdfshush.com');
     expect(robots).toContain('User-agent: *');
     expect(robots).toContain('Allow: /');
-    expect(robots).toContain('Disallow: /account');
     expect(robots).toContain('Disallow: /api/');
     expect(robots).toContain('Sitemap: https://pdfshush.com/sitemap.xml');
+  });
+
+  it('lets Googlebot crawl the noindex account page instead of blocking it', () => {
+    const robots = robotsTxtFor('https://pdfshush.com');
+    // Blocking a URL hides its noindex meta tag, which is why GSC reported
+    // "Indexed, though blocked by robots.txt" for /account.
+    expect(robots).not.toMatch(/Disallow:\s*\/account\b/);
   });
 });
 

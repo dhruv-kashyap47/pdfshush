@@ -164,8 +164,10 @@ async function networkFirstNavigation(request) {
     const cached =
       (cacheable ? await cache.match(request) : undefined) ??
       (cacheable ? await cache.match(`${url.origin}${url.pathname}`) : undefined) ??
-      (await cache.match('/index.html')) ??
-      (await cache.match('/'));
+      // A non-cacheable path (a signing link) must never fall back to the app
+      // shell: that would make a link which cannot work look usable offline.
+      (cacheable ? await cache.match('/index.html') : undefined) ??
+      (cacheable ? await cache.match('/') : undefined);
     if (cached) return cached;
     return new Response(
       '<!doctype html><meta charset="utf-8"><title>Offline</title><body style="font-family:system-ui;padding:3rem"><h1>Not available offline</h1><p>Open this tool once while online, then it will work with the network off.</p>',

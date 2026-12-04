@@ -52,10 +52,13 @@
     // "force-trailing-slash" would break every prerendered route.
     "html_handling": "auto-trailing-slash",
 
-    // Client-side routes get `/index.html` with a 200 so the React router can
-    // render. API paths never reach this fallback: the Worker splits them off
-    // before it consults the asset router, and returns JSON.
-    "not_found_handling": "single-page-application",
+    // Every public route is prerendered to a flat `.html` document. Serving the
+    // SPA shell with 200 for unknown paths made legacy/deleted URLs look like
+    // indexable pages with the *homepage* canonical, which is exactly how GSC
+    // reports "Alternate page with proper canonical tag". Unknown paths now
+    // get the real 404 document from `404.html`; the React router still handles
+    // every route that actually exists. API paths never reach the asset router.
+    "not_found_handling": "404-page",
 
     // Cloudflare matches these patterns case-sensitively while HTTP servers
     // (including Express) match case-insensitively. All eight spellings of

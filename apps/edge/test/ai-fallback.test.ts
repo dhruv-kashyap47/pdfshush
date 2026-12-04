@@ -226,6 +226,55 @@ describe('managed AI provider order', () => {
     expect(text).not.toContain('event: done');
   });
 
+  it('scopes the provider conversation to the caller, not the client header alone', async () => {
+    const sessions: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const url = String(input);
+        if (url.includes('openrouter.ai')) return new Response('nope', { status: 500 });
+        const headers = new Headers(init?.headers);
+        sessions.push(headers.get('x-opencode-session') ?? '');
+        return openAiStream('ok');
+      }),
+    );
+
+    const response = await post({
+      system: '',
+      messages: [{ role: 'user', text: 'hello' }],
+      tools: [],
+      feature: 'chat',
+    });
+    // The provider chain runs while the SSE body is read, not when the
+    // Response is returned.
+    await response.text();
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]).not.toBe('ses_test_1234');
+    expect(sessions[0]).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('does not echo upstream URLs or quoted bodies into the error event', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (): Promise<Response> =>
+        new Response('bad request from https://internal.example/private "whole document"', {
+          status: 400,
+        }),
+      ),
+    );
+
+    const response = await post({
+      system: '',
+      messages: [{ role: 'user', text: 'hello' }],
+      tools: [],
+      feature: 'chat',
+    });
+    const text = await response.text();
+    expect(text).toContain('event: error');
+    expect(text).not.toContain('internal.example');
+    expect(text).not.toContain('whole document');
+  });
+
   it('tries the healthy target first after the primary was rate-limited', async () => {
     const calls: string[] = [];
     vi.stubGlobal(

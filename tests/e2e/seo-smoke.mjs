@@ -36,6 +36,16 @@ async function visit(route, expectedTitlePart) {
   check(`${route} renders`, Boolean(h1), h1.slice(0, 60));
   check(`${route} title`, title.includes(expectedTitlePart), title);
   check(`${route} canonical`, canonical === `https://pdfshush.com${route === '/' ? '/' : route}`, canonical ?? 'missing');
+  const hreflangs = await page.evaluate(() =>
+    [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map(
+      (link) => link.getAttribute('hreflang'),
+    ),
+  );
+  check(
+    `${route} has one en and one x-default hreflang`,
+    hreflangs.length === 2 && hreflangs.includes('en') && hreflangs.includes('x-default'),
+    hreflangs.join(', '),
+  );
 }
 
 await visit('/', 'Free Online PDF Tools');

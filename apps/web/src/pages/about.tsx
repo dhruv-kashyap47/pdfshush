@@ -18,9 +18,9 @@ export function AboutPage() {
           the canvas renders the page, and the result is written back on your device.
         </p>
         <p>
-          The catalog is deliberately honest. Fifty-one tools are live; seven are coming soon,
-          each with a public reason and a link to the closest live alternative. A tool page exists even
-          when the tool does not, so a search result never lands on a fake button.
+          The catalog is deliberately honest. Fifty-four tools are live; four server-tier surfaces
+          are archived, each with a public reason and a link to the closest live alternative. A tool page
+          exists even when a surface is unavailable, so a search result never lands on a fake button.
         </p>
       </InfoSection>
 

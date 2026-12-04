@@ -18,7 +18,13 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../app-env.js';
 import type { Env } from '../env.js';
-import { BODY_LIMITS, fail, readTextLimited, sameOriginRequest } from '../lib/http.js';
+import {
+  BODY_LIMITS,
+  fail,
+  readBytesLimited,
+  readTextLimited,
+  sameOriginRequest,
+} from '../lib/http.js';
 import { underWindowLimit } from '../lib/rate-limit.js';
 import {
   HTML_TO_PDF_MAX_BYTES,
@@ -38,6 +44,9 @@ const PROVIDER_TIMEOUT_MS = 60_000;
 // quote-heavy document, so a body of `MAX + 16 KB` falsely rejected legitimate
 // 512 KB HTML made mostly of attributes.
 const MAX_BODY_BYTES = BODY_LIMITS.htmlToPdf;
+/** The renderer's response is bounded too: a 128 MB Worker must not buffer an
+ * arbitrarily large body just because the request was small. */
+const MAX_OUTPUT_BYTES = 30 * 1024 * 1024;
 
 /** Browser Run rejects any request type not explicitly allowed; block them all. */
 const BLOCKED_RESOURCE_TYPES = [
@@ -228,7 +237,18 @@ htmlToPdfRoutes.post('/api/html-to-pdf', async (c) => {
     );
   }
 
-  const bytes = new Uint8Array(await provider.arrayBuffer());
+  const bytes = await readBytesLimited(provider, MAX_OUTPUT_BYTES);
+  if (bytes === undefined) {
+    console.warn('html-to-pdf provider body exceeded the output ceiling', {
+      ms: Date.now() - started,
+    });
+    return fail(
+      c,
+      502,
+      'browser_failed',
+      'The renderer returned a file that is too large to deliver. Try a smaller document.',
+    );
+  }
   const magic = new TextDecoder('latin1').decode(bytes.subarray(0, 5));
   if (bytes.byteLength < 5 || magic !== '%PDF-') {
     console.warn('html-to-pdf provider returned a non-PDF', {

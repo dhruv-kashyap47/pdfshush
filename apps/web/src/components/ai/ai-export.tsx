@@ -31,6 +31,8 @@ interface AiExportProps {
   onDownload(): void;
   onReset(): void;
   footerNote?: string;
+  /** False when this result came from an AI provider, not from local code. */
+  local?: boolean;
 }
 
 export function AiExport({
@@ -40,6 +42,7 @@ export function AiExport({
   onDownload,
   onReset,
   footerNote,
+  local = true,
 }: AiExportProps) {
   const slug = useToolSlug();
   const next = slug ? nextFor(slug) : [];
@@ -55,8 +58,8 @@ export function AiExport({
   }, []);
 
   useEffect(() => {
-    announceLocalProcessing(pageCount);
-  }, [pageCount]);
+    announceLocalProcessing(pageCount, local);
+  }, [pageCount, local]);
 
   useEffect(() => {
     const root = rootRef.current;

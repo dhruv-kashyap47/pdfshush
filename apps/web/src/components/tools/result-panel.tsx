@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Download, Pencil, RotateCcw, Sparkles } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, Pencil, RotateCcw, Sparkles } from 'lucide-react';
 import type { JobWarning } from '@pdfshush/pdf-core';
 import { Button } from '@/components/ui/button';
 import { formatBytes } from '@/lib/format';
@@ -43,10 +43,14 @@ export function ResultPanel({
   downloadLabel = 'Download',
   onContinue,
   continueLabel = 'Continue',
+  warnings = [],
   local = true,
   children,
   footerNote,
 }: ResultPanelProps) {
+  const notices = [...new Set(warnings.map((warning) =>
+    typeof warning === 'string' ? warning : warning.message,
+  ))].slice(0, 10);
   const slug = useToolSlug();
   const next = slug ? nextFor(slug) : [];
 
@@ -85,6 +89,19 @@ export function ResultPanel({
         </div>
       </div>
       {children && <div className="mt-4">{children}</div>}
+      {notices.length > 0 && (
+        <ul
+          className="mt-4 space-y-1.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-800 dark:text-amber-200"
+          data-testid="result-warnings"
+        >
+          {notices.map((notice) => (
+            <li key={notice} className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{notice}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {next.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-2" data-testid="next-tools">
           <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">

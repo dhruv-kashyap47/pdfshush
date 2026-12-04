@@ -463,6 +463,7 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
   const [aiChangeCount, setAiChangeCount] = useState(0);
   const [aiResult, setAiResult] = useState<AiPlanApplyResult | null>(null);
   const [aiResultPages, setAiResultPages] = useState<number | null>(null);
+  const [aiResultRemote, setAiResultRemote] = useState(false);
   const [redactAiSettings, setRedactAiSettings] = useState<AiSettings>(() => loadAiSettings());
   const [redactAiMode, setRedactAiMode] = useState<AiMode>(() => loadAiMode());
   const [redactAiManaged, setRedactAiManaged] = useState(false);
@@ -1079,6 +1080,7 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
     setAiChangeCount(0);
     setAiResult(null);
     setAiResultPages(null);
+    setAiResultRemote(false);
     editor.resetPageOrder(0);
     // Without this, the next document would inherit the previous one's objects
     // (and their page indexes).
@@ -1184,6 +1186,7 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
     setAiChangeCount(0);
     setAiResult(null);
     setAiResultPages(null);
+    setAiResultRemote(false);
     setSelectedPages(new Set());
     savedDocRef.current = null;
     setSourceDirty(false);
@@ -3208,9 +3211,10 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
   );
 
   const onAiApplyResult = useCallback(
-    (result: AiPlanApplyResult, pageCount: number) => {
+    (result: AiPlanApplyResult, pageCount: number, remote: boolean) => {
       setAiResult(result);
       setAiResultPages(pageCount);
+      setAiResultRemote(remote);
       // Applying writes the queued plan into the exported bytes and clears it.
       // The panel that reports "0 pending changes" unmounts in this same
       // render (the receipt replaces it), so drop the count here: a leftover
@@ -4295,6 +4299,7 @@ export function PdfEditorWorkspace({ mode: initialMode }: { mode: EditorMode }) 
         sizeBytes={aiResult.data.byteLength}
         onDownload={() => downloadBytes(aiResult.data, aiResult.name)}
         onReset={resetAll}
+        local={!aiResultRemote}
         footerNote="Applied through the editing engine. Rewritten text was replaced in the document's own runs where possible; overlays were drawn only where a rewrite could not be verified. The result was re-parsed before this download was enabled."
       />
     );
