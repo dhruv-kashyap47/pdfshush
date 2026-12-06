@@ -33,7 +33,23 @@ describe('dodoConfig', () => {
     expect(dodoConfig(testEnv(db, { DODO_ENVIRONMENT: undefined }))?.environment).toBe('test');
     expect(dodoConfig(testEnv(db, { DODO_ENVIRONMENT: 'Test' }))?.environment).toBe('test');
     expect(dodoConfig(testEnv(db, { DODO_ENVIRONMENT: 'prod' }))?.environment).toBe('test');
-    expect(dodoConfig(testEnv(db, { DODO_ENVIRONMENT: 'live' }))?.environment).toBe('live');
+    expect(
+      dodoConfig(testEnv(db, { DODO_ENVIRONMENT: 'live', DODO_API_KEY: 'dodo_live_fixture' }))
+        ?.environment,
+    ).toBe('live');
+  });
+
+  it('refuses a key whose prefix contradicts the selected mode', () => {
+    const db = new TestD1();
+    expect(
+      dodoConfig(testEnv(db, { DODO_API_KEY: 'dodo_live_key', DODO_ENVIRONMENT: 'test' })),
+    ).toBeUndefined();
+    expect(
+      dodoConfig(testEnv(db, { DODO_API_KEY: 'dodo_test_key', DODO_ENVIRONMENT: 'live' })),
+    ).toBeUndefined();
+    expect(
+      dodoConfig(testEnv(db, { DODO_API_KEY: 'dodo_test_key', DODO_ENVIRONMENT: 'test' })),
+    ).toBeDefined();
   });
 
   it('treats a blank product id as unconfigured, not as an empty product', () => {

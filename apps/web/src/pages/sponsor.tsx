@@ -53,6 +53,46 @@ export function SponsorPage() {
   const [params] = useSearchParams();
   const { inventory, loading } = useSponsorInventory();
   const status = params.get('status');
+  const sponsorId = params.get('sponsor');
+  const [checkoutState, setCheckoutState] = useState<
+    'checking' | 'pending' | 'live' | 'closed' | 'unknown'
+  >('checking');
+
+  // A return URL is only a hint. Poll the sponsor's public status endpoint so
+  // the page reports what the verified webhook actually did.
+  useEffect(() => {
+    if (!sponsorId) return;
+    let cancelled = false;
+    let tries = 0;
+    let timer = 0;
+    const check = async () => {
+      try {
+        const result = await api<{ status: string }>(
+          `/api/sponsors/${encodeURIComponent(sponsorId)}/status`,
+        );
+        if (cancelled) return;
+        if (!result) throw new Error('No status returned.');
+        if (result.status === 'active') {
+          setCheckoutState('live');
+          return;
+        }
+        if (result.status === 'cancelled' || result.status === 'expired') {
+          setCheckoutState('closed');
+          return;
+        }
+        setCheckoutState('pending');
+      } catch {
+        if (!cancelled) setCheckoutState('unknown');
+      }
+      tries += 1;
+      if (!cancelled && tries < 20) timer = window.setTimeout(check, 3_000);
+    };
+    timer = window.setTimeout(check, 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [sponsorId]);
 
   // Footer links and Dodo return URLs land on `#donate`. The router leaves hash
   // targets to the page that owns them, so this page owns this one.
@@ -83,8 +123,17 @@ export function SponsorPage() {
   const [donorEmail, setDonorEmail] = useState('');
   const [donating, setDonating] = useState(false);
 
-  const billingEnabled = inventory?.billing.enabled ?? false;
+  const billingEnabled = inventory?.billing.sponsor ?? false;
   const chosen = allViews.find((entry) => entry.slot.id === selected) ?? allViews[0]!;
+  const successMessage = sponsorId
+    ? {
+        checking: 'Checking your payment…',
+        pending: 'Payment received. Your card goes live as soon as payment is confirmed.',
+        live: 'Payment confirmed. Your card is live.',
+        closed: 'That payment did not go through. Nothing was charged.',
+        unknown: 'We could not check the payment status. Refresh this page shortly.',
+      }[checkoutState]
+    : 'Payment received. Your card goes live within a minute.';
 
   // Move off a taken slot instead of showing a disabled button for one already
   // sold to somebody else.
@@ -190,7 +239,7 @@ export function SponsorPage() {
       </h1>
       {status === 'success' ? (
         <p className="mt-6 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
-          Payment received. Your card goes live within a minute.
+          {successMessage}
         </p>
       ) : null}
       {status === 'cancelled' ? (

@@ -15,7 +15,7 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../app-env.js';
 import { D1SponsorStore, type DraftInput } from '../db/sponsor-store.js';
-import { dodoConfig, createCheckout, productId } from '../billing/dodo.js';
+import { dodoConfig, createCheckout, productId, sponsorProductsReady } from '../billing/dodo.js';
 import { fail, readJsonObjectResult, sameOriginRequest, webOrigin } from '../lib/http.js';
 import { underHourlyLimit } from '../lib/rate-limit.js';
 import {
@@ -98,10 +98,34 @@ function cleanLogo(value: unknown): DraftInput['logo'] | undefined {
 
 sponsorRoutes.get('/api/sponsors', async (c) => {
   const slots = await new D1SponsorStore(c.env.DB).slots();
+  const config = dodoConfig(c.env);
   c.header('cache-control', 'public, max-age=60');
   return c.json({
     slots,
-    billing: { enabled: dodoConfig(c.env) !== undefined },
+    billing: {
+      enabled: config !== undefined,
+      sponsor: config ? sponsorProductsReady(config) : false,
+    },
+  });
+});
+
+/**
+ * Public, read-only status for the checkout return page. This is a UI hint:
+ * access is granted only by a verified webhook, never by this response.
+ * The id is a random token, and no email or billing identifier is exposed.
+ */
+sponsorRoutes.get('/api/sponsors/:id/status', async (c) => {
+  const sponsor = await new D1SponsorStore(c.env.DB).byId(c.req.param('id'));
+  if (!sponsor) return fail(c, 404, 'not_found', 'No such sponsor.');
+  c.header('cache-control', 'no-store');
+  return c.json({
+    id: sponsor.id,
+    slot: sponsor.slot,
+    status: sponsor.status,
+    name: sponsor.name,
+    blurb: sponsor.blurb,
+    brandColor: sponsor.brandColor,
+    hasLogo: sponsor.hasLogo,
   });
 });
 
@@ -222,7 +246,7 @@ sponsorRoutes.post('/api/sponsors/checkout', async (c) => {
       productId: product,
       email,
       name,
-      returnUrl: `${base}/sponsor?status=success&slot=${slot.id}`,
+      returnUrl: `${base}/sponsor?status=success&slot=${slot.id}&sponsor=${draft.id}`,
       cancelUrl: `${base}/sponsor?status=cancelled`,
       metadata: { kind: 'sponsor', sponsor_id: draft.id, slot: slot.id },
     });

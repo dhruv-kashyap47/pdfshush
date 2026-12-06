@@ -37,7 +37,7 @@ const INVENTORY: SponsorInventory = {
     { slot: def('featured-1', 'featured'), available: false, sponsor: SPONSOR },
     { slot: def('standard-1', 'standard'), available: false, sponsor: SPONSOR },
   ],
-  billing: { enabled: true },
+  billing: { enabled: true, sponsor: true },
 };
 
 describe('sponsorPlacementFor', () => {
@@ -138,7 +138,7 @@ describe('sponsorVisible', () => {
     ).toBeNull();
     const empty: SponsorInventory = {
       slots: [{ slot: def('featured-2', 'featured'), available: true, sponsor: null }],
-      billing: { enabled: true },
+      billing: { enabled: true, sponsor: true },
     };
     expect(
       sponsorVisible({

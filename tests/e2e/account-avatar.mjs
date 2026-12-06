@@ -83,7 +83,7 @@ async function apiRoutes(page, picture) {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ slots: [], billing: { enabled: false } }),
+        body: JSON.stringify({ slots: [], billing: { enabled: false, sponsor: false } }),
       });
     }
     return route.fulfill({

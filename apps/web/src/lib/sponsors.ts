@@ -50,7 +50,7 @@ export interface SponsorSlotView {
 
 export interface SponsorInventory {
   slots: SponsorSlotView[];
-  billing: { enabled: boolean };
+  billing: { enabled: boolean; sponsor: boolean };
 }
 
 export const FEATURED_SLOT_IDS: readonly SponsorSlotId[] = [

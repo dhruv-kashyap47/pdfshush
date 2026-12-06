@@ -147,7 +147,7 @@ export function SponsorShowcase({
       {selected ? (
         <SponsorReserveDialog
           view={selected}
-          billingEnabled={inventory?.billing.enabled ?? false}
+          billingEnabled={inventory?.billing.sponsor ?? false}
           onClose={() => setSelected(null)}
         />
       ) : null}

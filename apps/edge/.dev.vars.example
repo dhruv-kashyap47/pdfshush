@@ -22,16 +22,18 @@ GOOGLE_REDIRECT_URI=http://localhost:8787/api/auth/callback
 SESSION_COOKIE_SECURE=true
 
 # Billing (optional). Without DODO_API_KEY every billing route answers 503.
-# DODO_ENVIRONMENT defaults to "test"; only the exact word "live" charges real
-# cards. Product ids are non-secret vars in `wrangler.jsonc`; set them there, or
-# override them here for a local run.
+# Wrangler reads the repo-root `.dev.vars`, not this example file. Copy this
+# block there. For test mode use a dodo_test_ key and TEST product ids: the
+# ids in wrangler.jsonc are live products and must be overridden locally.
+# A dodo_live_ key is refused while DODO_ENVIRONMENT is test, and vice versa.
 DODO_API_KEY=
 DODO_WEBHOOK_SECRET=
 DODO_ENVIRONMENT=test
-# DODO_PRODUCT_PRO_MONTHLY=
-# DODO_PRODUCT_PRO_YEARLY=
 # DODO_PRODUCT_SPONSOR_FEATURED=
 # DODO_PRODUCT_SPONSOR_STANDARD=
+# Other rails stay off locally unless you set their test ids too:
+# DODO_PRODUCT_PRO_MONTHLY=
+# DODO_PRODUCT_PRO_YEARLY=
 # DODO_PRODUCT_CREDITS=
 # DODO_PRODUCT_PASS_30D=
 # DODO_PRODUCT_DONATE=

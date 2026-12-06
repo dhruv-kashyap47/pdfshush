@@ -43,6 +43,14 @@ export function dodoConfig(env: Env): DodoConfig | undefined {
   if (!apiKey) return undefined;
 
   const environment = env.DODO_ENVIRONMENT?.trim() === 'live' ? 'live' : 'test';
+
+  // A test key must never be pointed at live products, and a live key must
+  // never be used from a test-mode checkout. Keys without a recognised prefix
+  // are left alone so a self-hosted copy can still configure its own client.
+  const liveKey = apiKey.startsWith('dodo_live_');
+  const testKey = apiKey.startsWith('dodo_test_');
+  if ((environment === 'live' && testKey) || (environment === 'test' && liveKey)) return undefined;
+
   return {
     apiKey,
     environment,
@@ -62,6 +70,13 @@ export function dodoConfig(env: Env): DodoConfig | undefined {
 
 export function productId(config: DodoConfig, product: BillingProduct): string | undefined {
   return config.products[product];
+}
+
+/** Both sponsor products must exist before the slot buttons are shown. */
+export function sponsorProductsReady(config: DodoConfig): boolean {
+  return Boolean(
+    config.products['sponsor-featured'] && config.products['sponsor-standard'],
+  );
 }
 
 export interface CheckoutInput {
