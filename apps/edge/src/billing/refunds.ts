@@ -99,9 +99,12 @@ export function productMismatch(
   if (!expectedKey) return null;
   const expected = config.products[expectedKey];
   if (!expected) return null;
-  const actual = productIdsOf(data)[0];
-  if (!actual || actual === expected) return null;
-  return { expected, actual };
+  const ids = productIdsOf(data);
+  // Every item in the cart must belong to the rail the metadata claims. A
+  // single first-item check would let a mismatched later item through.
+  const wrong = ids.find((id) => id !== expected);
+  if (!wrong) return null;
+  return { expected, actual: ids.join(', ') };
 }
 
 /**

@@ -364,7 +364,7 @@ billingRoutes.post('/api/billing/webhook', async (c) => {
     if (refundOrDispute) {
       await applyRefundEvent(c.env.DB, config, event.type, event.data);
     } else {
-      await applyBillingEvent(c.env.DB, event.type, event.data);
+      await applyBillingEvent(c.env.DB, event.type, event.data, Date.now(), config);
     }
   } catch (error) {
     // Release the claim so the provider's retry can try again; a 500 asks for it.

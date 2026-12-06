@@ -24,7 +24,7 @@ import {
   grantCredits,
   grantPass,
 } from './entitlements.js';
-import { asNumber, asString, asTime } from './dodo.js';
+import { asNumber, asString, asTime, type DodoConfig } from './dodo.js';
 import { currentExpiry, markGranted, recordPayment, refundedThrough } from './ledger.js';
 import { D1SponsorStore } from '../db/sponsor-store.js';
 
@@ -79,6 +79,20 @@ function termDays(interval: string | undefined): number {
   return interval === 'year' ? 366 : 31;
 }
 
+/**
+ * Dodo omits checkout metadata on some subscription events. The paid product
+ * is still in the payload, so a yearly purchase must not fall back to 31 days.
+ */
+function eventInterval(
+  meta: Record<string, string>,
+  data: Record<string, unknown>,
+  config: DodoConfig | undefined,
+): string | undefined {
+  const yearly = config?.products['pro-yearly'];
+  if (yearly && productIdsOf(data).includes(yearly)) return 'year';
+  return meta.interval;
+}
+
 /** Dodo nests the customer on some events and flattens the id on others. */
 function customerIdOf(data: Record<string, unknown>): string | undefined {
   const customer = data.customer;
@@ -118,8 +132,10 @@ export async function applyBillingEvent(
   type: string,
   data: Record<string, unknown>,
   now = Date.now(),
+  config?: DodoConfig,
 ): Promise<void> {
   const meta = metadataOf(data.metadata);
+  const interval = eventInterval(meta, data, config);
   const subscriptionId = asString(data.subscription_id);
   const subscriptions = subscriptionIdsOf(data);
   const sponsors = new D1SponsorStore(db);
@@ -137,7 +153,7 @@ export async function applyBillingEvent(
           console.warn('pro subscription.active without an account_id', subscriptionId);
           return;
         }
-        const endsAt = termEnd(data.next_billing_date, now, termDays(meta.interval));
+        const endsAt = termEnd(data.next_billing_date, now, termDays(interval));
         // A delayed delivery for a term that was already refunded must not
         // grant it again. A later date is a new period and is allowed.
         if (subscriptionId && endsAt <= ((await refundedThrough(db, subscriptionId)) ?? 0)) {
@@ -166,6 +182,7 @@ export async function applyBillingEvent(
         id: sponsorId,
         subscriptionId: subscriptionId ?? null,
         endsAt: termEnd(data.next_billing_date, now),
+        paymentId: asString(data.payment_id) ?? null,
       });
       if (!activated) {
         console.error('sponsor activation refused: slot taken or draft missing', sponsorId);
@@ -175,14 +192,21 @@ export async function applyBillingEvent(
 
     case 'subscription.renewed': {
       if (!subscriptionId) return;
-      const endsAt = termEnd(data.next_billing_date, now, termDays(meta.interval));
+      const endsAt = termEnd(data.next_billing_date, now, termDays(interval));
       if (endsAt <= ((await refundedThrough(db, subscriptionId)) ?? 0)) {
         console.warn('subscription.renewed for a refunded term', subscriptionId);
         return;
       }
       const extended = await extendSubscription(db, subscriptionId, endsAt, now);
       // No account owns this id, so it is one of the sponsor subscriptions.
-      if (extended === undefined) await sponsors.renew(subscriptionId, endsAt);
+      // Apply the same refund guard as Pro and honour the slot lock in renew.
+      if (extended === undefined) {
+        if (endsAt <= ((await refundedThrough(db, subscriptionId)) ?? 0)) {
+          console.warn('sponsor renewal for a refunded term', subscriptionId);
+          return;
+        }
+        await sponsors.renew(subscriptionId, endsAt);
+      }
       return;
     }
 
@@ -196,7 +220,9 @@ export async function applyBillingEvent(
 
     case 'subscription.expired': {
       if (!subscriptionId) return;
-      const ended = await endSubscription(db, subscriptionId, now);
+      // A delayed or duplicate expiry must not cut into a later paid term.
+      const expiredAt = asTime(data.expired_at) ?? asTime(data.next_billing_date) ?? now;
+      const ended = await endSubscription(db, subscriptionId, now, expiredAt);
       if (!ended) await sponsors.cancel(subscriptionId);
       return;
     }
@@ -265,7 +291,7 @@ export async function applyBillingEvent(
         case 'pro': {
           if (!accountId) return;
           const subscription = subscriptionId ?? subscriptions[0] ?? null;
-          const endsAt = termEnd(data.next_billing_date, now, termDays(meta.interval));
+          const endsAt = termEnd(data.next_billing_date, now, termDays(interval));
           if (subscription && endsAt <= ((await refundedThrough(db, subscription)) ?? 0)) {
             console.warn('pro payment for a refunded term', subscription);
             return;
@@ -304,6 +330,7 @@ export async function applyBillingEvent(
             id: sponsorId,
             subscriptionId: subscriptionId ?? subscriptions[0] ?? null,
             endsAt,
+            paymentId,
           });
           if (paymentId) await markGranted(db, paymentId, { grantedAt: now, grantedUntil: endsAt });
           return;

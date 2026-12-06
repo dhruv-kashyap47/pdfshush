@@ -71,10 +71,17 @@ interface SponsorRow {
   has_logo: number;
 }
 
+/** Rows bought before the 12-slot catalogue used the tier as the slot id. */
+function legacySlot(id: string): SponsorSlotId | undefined {
+  if (id === 'featured') return 'featured-1';
+  if (id === 'standard') return 'standard-1';
+  return undefined;
+}
+
 function toSponsor(row: SponsorRow): Sponsor {
   return {
     id: row.id,
-    slot: sponsorSlot(row.slot)?.id ?? 'standard-1',
+    slot: sponsorSlot(row.slot)?.id ?? legacySlot(row.slot) ?? 'standard-1',
     status: (['draft', 'active', 'cancelled', 'expired'] as const).includes(
       row.status as SponsorStatus,
     )
@@ -207,6 +214,7 @@ export class D1SponsorStore {
     id: string;
     subscriptionId: string | null;
     endsAt: number;
+    paymentId?: string | null;
   }): Promise<boolean> {
     const now = this.now();
     const [, activated] = await this.db.batch([
@@ -222,7 +230,8 @@ export class D1SponsorStore {
               SET status = 'active',
                   starts_at = ?,
                   ends_at = ?,
-                  dodo_subscription_id = COALESCE(dodo_subscription_id, ?)
+                  dodo_subscription_id = COALESCE(dodo_subscription_id, ?),
+                  dodo_payment_id = COALESCE(dodo_payment_id, ?)
             WHERE id = ?
               AND status = 'draft'
               AND NOT EXISTS (
@@ -233,23 +242,42 @@ export class D1SponsorStore {
                    AND other.ends_at > ?
               )`,
         )
-        .bind(now, input.endsAt, input.subscriptionId, input.id, now),
+        .bind(
+          now,
+          input.endsAt,
+          input.subscriptionId,
+          input.paymentId ?? null,
+          input.id,
+          now,
+        ),
     ]);
 
     return (activated?.meta.changes ?? 0) > 0;
   }
 
-  /** A recognised renewal extends the paid-through date, never shortens it. */
+  /**
+   * A recognised renewal extends the paid-through date, never shortens it.
+   * An expired card is only revived if its slot is still free; a duplicate
+   * renewal must not evict the sponsor who bought it in the meantime.
+   */
   async renew(subscriptionId: string, endsAt: number): Promise<boolean> {
+    const now = this.now();
     const result = await this.db
       .prepare(
         `UPDATE sponsors
             SET ends_at = MAX(COALESCE(ends_at, 0), ?),
                 status = CASE WHEN status = 'expired' THEN 'active' ELSE status END
           WHERE dodo_subscription_id = ?
-            AND status IN ('active', 'cancelled', 'expired')`,
+            AND status IN ('active', 'cancelled', 'expired')
+            AND NOT EXISTS (
+              SELECT 1 FROM sponsors other
+               WHERE other.slot = sponsors.slot
+                 AND other.id <> sponsors.id
+                 AND other.status IN ('active', 'cancelled')
+                 AND other.ends_at > ?
+            )`,
       )
-      .bind(endsAt, subscriptionId)
+      .bind(endsAt, subscriptionId, now)
       .run();
     return result.meta.changes > 0;
   }

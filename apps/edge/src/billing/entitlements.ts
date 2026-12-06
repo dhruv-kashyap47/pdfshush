@@ -108,11 +108,22 @@ export async function activateSubscription(
       `UPDATE accounts
           SET plan = 'pro',
               plan_expires_at = MAX(COALESCE(plan_expires_at, ?), ?),
-              dodo_subscription_id = COALESCE(?, dodo_subscription_id)
+              dodo_subscription_id = CASE
+                WHEN ? IS NULL THEN dodo_subscription_id
+                WHEN COALESCE(plan_expires_at, 0) < ? THEN ?
+                ELSE dodo_subscription_id
+              END
         WHERE id = ?
         RETURNING plan_expires_at, dodo_subscription_id`,
     )
-    .bind(now, input.endsAt, input.subscriptionId, input.accountId)
+    .bind(
+      now,
+      input.endsAt,
+      input.subscriptionId,
+      input.endsAt,
+      input.subscriptionId,
+      input.accountId,
+    )
     .first<{ plan_expires_at: number | null; dodo_subscription_id: string | null }>();
 
   if (!row) return undefined;
@@ -153,15 +164,18 @@ export async function endSubscription(
   db: D1Database,
   subscriptionId: string,
   now = Date.now(),
+  /** The expired term's end. A later paid term must not be cut short. */
+  endsAt = now,
 ): Promise<boolean> {
   const result = await db
     .prepare(
       `UPDATE accounts
           SET plan = 'free',
               plan_expires_at = ?
-        WHERE dodo_subscription_id = ?`,
+        WHERE dodo_subscription_id = ?
+          AND COALESCE(plan_expires_at, 0) <= ?`,
     )
-    .bind(now, subscriptionId)
+    .bind(now, subscriptionId, endsAt)
     .run();
   return result.meta.changes > 0;
 }
