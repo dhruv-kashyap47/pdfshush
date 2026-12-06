@@ -108,7 +108,7 @@ ${PRICING_COMPARISON.map(
 <h2>Donation</h2>
 <p>Any amount, through the same checkout. A donation buys nothing and changes nothing in the product. It pays for the domain and the occasional afternoon.</p>
 <h2>Sponsorship: ${usd(PRICING.sponsor.featuredCents)} or ${usd(PRICING.sponsor.standardCents)} a month</h2>
-<p>Two first party sponsor slots, no ad network and no script. The Featured slot is the home page. Standard is the guides index and the end of each guide. Pro accounts never see a card.</p>
+<p>Twelve first-party sponsor slots, no ad network and no script. Six Featured cards and six Standard cards sit between the hero and social proof on the home page, each with its own position. Pro accounts never render a sponsor card.</p>
 <h2>Payment and tax</h2>
 <p>Dodo Payments is the merchant of record. It takes the card, calculates tax for your billing country, and issues the receipt. Prices above exclude tax, so the checkout total may be higher. Every plan can be cancelled from the Dodo receipt, and the tools stay free either way.</p>
 `;
