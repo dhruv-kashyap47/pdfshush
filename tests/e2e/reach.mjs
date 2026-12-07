@@ -73,10 +73,37 @@ check(
   !/Disallow:\s*\/account\b/.test(robots.body),
 );
 check('robots.txt still keeps /api/ out', robots.body.includes('Disallow: /api/'));
+check(
+  'robots.txt allows the first-party sponsor logo image',
+  robots.body.includes('Allow: /api/sponsors/*/logo'),
+);
 const account = await text('/account');
 check(
   '/account itself still says noindex',
   /<meta name="robots" content="noindex/.test(account.body),
+);
+check(
+  '/account has no canonical claim',
+  !/<link rel="canonical"/.test(account.body),
+);
+
+/* The legacy /workflows URL is a single stable noindex archive notice. It must
+   not carry a canonical (or a rendered redirect) because that is what GSC
+   filed under "Alternative page with proper canonical tag" / "Page with
+   redirect". */
+const workflows = await text('/workflows');
+check('/workflows is served', workflows.status === 200, `HTTP ${workflows.status}`);
+check(
+  '/workflows is noindex',
+  /<meta name="robots" content="noindex/.test(workflows.body),
+);
+check(
+  '/workflows makes no canonical claim',
+  !/<link rel="canonical"/.test(workflows.body),
+);
+check(
+  '/workflows is not in the sitemap',
+  !sitemapUrls.includes(`${origin}/workflows`),
 );
 
 /* The public information pages are part of the launch surface. A crawler must

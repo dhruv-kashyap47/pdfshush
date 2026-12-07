@@ -17,10 +17,10 @@ export interface StaticPageHead {
 }
 
 export const STATIC_PAGE_META: Record<string, StaticPageHead> = {
-  // `/workflows` is a legacy redirect to the archived `/tools/workflows` page.
-  // It deliberately has no entry here: giving it "live workflow" metadata
-  // before the redirect is what made the crawler see three different identities
-  // for one URL.
+  // `/workflows` is a legacy archived URL with its own noindex page. It
+  // deliberately has no entry here: the page owns its head (including the
+  // no-canonical rule), and giving it "live workflow" metadata is what made a
+  // crawler see several identities for one URL.
   '/trust': {
     title: 'How PDFShush Proves Privacy – Live Proof | PDFShush',
     description:

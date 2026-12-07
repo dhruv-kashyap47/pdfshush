@@ -1107,22 +1107,26 @@ async function main() {
   // that must not break anything, so it is the state that gets tested.
   console.log('\n19. Accounts & workflows');
 
-  // The workflow runner is archived with the server tier. The legacy URL must
-  // still land on an honest page that points at the browser tool that works.
+  // The workflow runner is archived with the server tier. The legacy URL is a
+  // single stable noindex document (no client-side redirect) that points at
+  // the browser tool that works.
   await page.goto(`${BASE}/workflows`, { waitUntil: 'networkidle' });
-  await page.waitForURL('**/tools/workflows', { timeout: 10_000 }).catch(() => {});
   check(
-    'legacy /workflows redirects to the permanent tool page',
-    page.url().endsWith('/tools/workflows'),
+    'legacy /workflows keeps its URL instead of client-redirecting',
+    page.url().endsWith('/workflows'),
     page.url(),
   );
   check(
     'archived workflows page explains it is not available here',
-    await page.getByText(/Not available on this deployment/i).isVisible(),
+    await page.getByText(/Workflow recipes are not available/i).isVisible(),
   );
   check(
-    'archived workflows page points at Batch run',
-    (await page.getByRole('link', { name: /Batch run/i }).count()) > 0,
+    'archived workflows page points at the permanent tool page',
+    (await page.locator('a[href="/tools/workflows"]').count()) > 0,
+  );
+  check(
+    'archived workflows page is noindex',
+    (await page.locator('meta[name="robots"]').getAttribute('content'))?.includes('noindex') === true,
   );
 
   // `/api/auth/me` answers 204 both for "nobody signed in" and for "this

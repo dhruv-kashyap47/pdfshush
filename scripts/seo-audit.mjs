@@ -87,6 +87,7 @@ const origin = (first(homeHtml, /<link rel="canonical" href="([^"]+)"/) ?? 'http
 const titles = new Map();
 const descriptions = new Map();
 const canonicals = new Map();
+const indexableRoutes = new Set();
 const inbound = new Map();
 const sitemap = await readFile(path.join(DIST, 'sitemap.xml'), 'utf8');
 const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
@@ -128,22 +129,34 @@ for (const page of pages) {
     descriptions.set(decoded, label);
   }
 
-  if (!canonical) fail(`${label} has a canonical`);
-  else {
-    const expected = `${origin}${label === '/' ? '/' : label}`;
-    if (canonical !== expected) fail(`${label} canonical`, `${canonical} != ${expected}`);
-    if (canonicals.has(canonical)) {
-      fail(`${label} duplicate canonical`, `also ${canonicals.get(canonical)}`);
+  // A canonical is a claim that this URL is the indexable version of a page.
+  // Noindexed URLs must not make that claim: GSC files them under "Alternate
+  // page with proper canonical tag" instead of "Excluded by noindex".
+  if (indexable) {
+    if (!canonical) fail(`${label} has a canonical`);
+    else {
+      const expected = `${origin}${label === '/' ? '/' : label}`;
+      if (canonical !== expected) fail(`${label} canonical`, `${canonical} != ${expected}`);
+      if (canonicals.has(canonical)) {
+        fail(`${label} duplicate canonical`, `also ${canonicals.get(canonical)}`);
+      }
+      canonicals.set(canonical, label);
     }
-    canonicals.set(canonical, label);
+  } else if (canonical) {
+    fail(`${label} noindex page has no canonical`, canonical);
   }
 
-  // One en and one x-default. The SPA head hook now replaces the prerendered
-  // tags; duplicates were a regression that this check pins down.
+  // One en and one x-default on an indexable page; none on a noindex page.
+  // The SPA head hook replaces the prerendered tags; duplicates were a
+  // regression that this check pins down.
   const enHreflang = (html.match(/hreflang="en"/g) ?? []).length;
   const xHreflang = (html.match(/hreflang="x-default"/g) ?? []).length;
-  if (enHreflang !== 1) fail(`${label} has one en hreflang`, `${enHreflang}`);
-  if (xHreflang !== 1) fail(`${label} has one x-default hreflang`, `${xHreflang}`);
+  if (indexable) {
+    if (enHreflang !== 1) fail(`${label} has one en hreflang`, `${enHreflang}`);
+    if (xHreflang !== 1) fail(`${label} has one x-default hreflang`, `${xHreflang}`);
+  } else if (enHreflang !== 0 || xHreflang !== 0) {
+    fail(`${label} noindex page has no hreflang`, `en=${enHreflang} x-default=${xHreflang}`);
+  }
 
   // Crawler-visible internal links: a sitemap page with no inbound link is an
   // orphan and a common reason for "Crawled – currently not indexed".
@@ -153,8 +166,11 @@ for (const page of pages) {
   }
 
   if (!robots) fail(`${label} has robots`);
-  if (indexable && !sitemapUrls.includes(`${origin}${label === '/' ? '/' : label}`)) {
-    fail(`${label} is in the sitemap`);
+  if (indexable) {
+    indexableRoutes.add(label);
+    if (!sitemapUrls.includes(`${origin}${label === '/' ? '/' : label}`)) {
+      fail(`${label} is in the sitemap`);
+    }
   }
 
   if (h1s.length !== 1) fail(`${label} has exactly one H1`, `${h1s.length}`);
@@ -183,9 +199,6 @@ for (const page of pages) {
   ]) {
     if (!html.includes(`name="${required}"`)) fail(`${label} has ${required}`);
   }
-  if ((html.match(/hreflang="en"/g) ?? []).length < 1) fail(`${label} has an en hreflang`);
-  if (!html.includes('hreflang="x-default"')) fail(`${label} has x-default hreflang`);
-
   if (isTool && indexable) {
     if (wordCount < 300) fail(`${label} word count`, `${wordCount} (< 300)`);
     if (!html.includes('"@type":"SoftwareApplication"')) fail(`${label} has SoftwareApplication schema`);
@@ -240,10 +253,26 @@ for (const [route, sources] of inbound) {
   if (sources.size === 0 && route !== '/') fail(`${route || '/'} is an orphan (no internal link)`);
 }
 
-// Sitemap: every URL must resolve to a generated file (flat `.html`).
+// Sitemap: every URL must resolve to a generated, indexable, self-canonical
+// document at its canonical spelling. A noindex page, a redirect-shaped URL
+// (trailing slash / `.html`) or a query string in the sitemap is a defect.
 let missing = 0;
+const seenSitemap = new Set();
 for (const url of sitemapUrls) {
+  if (!url.startsWith(`${origin}/`) && url !== `${origin}/`) {
+    fail('sitemap URL uses the canonical origin', url);
+  }
+  if (seenSitemap.has(url)) fail('sitemap URL is unique', url);
+  seenSitemap.add(url);
+  if (url.includes('?')) fail('sitemap URL has no query string', url);
+  if (url.includes('.html')) fail('sitemap URL is not a .html file', url);
+  if (url !== `${origin}/` && url.endsWith('/')) {
+    fail('sitemap URL has no trailing slash', url);
+  }
   const relative = url.replace(origin, '');
+  if (!indexableRoutes.has(relative || '/')) {
+    fail('sitemap URL is indexable', url);
+  }
   const file = relative === '/' ? path.join(DIST, 'index.html') : path.join(DIST, `${relative}.html`);
   try {
     await stat(file);

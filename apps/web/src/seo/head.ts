@@ -59,12 +59,16 @@ function upsertLink(rel: string, href: string, extra?: Record<string, string>): 
   for (const [name, value] of Object.entries(extra ?? {})) element.setAttribute(name, value);
 }
 
-function syncHreflang(origin: string, route: string): void {
+function syncHreflang(origin: string, route: string, indexable: boolean): void {
   // Remove the prerendered tags too: they carry no marker, and leaving them
   // produced two `en` and two `x-default` alternates after React mounted.
   for (const stale of document.head.querySelectorAll('link[rel="alternate"][hreflang]')) {
     stale.remove();
   }
+  // A noindexed URL is not an alternate version of itself. Publishing
+  // hreflang alternates for it fed GSC's "Alternate page with proper
+  // canonical tag" bucket for legacy and archived URLs.
+  if (!indexable) return;
   const url = absoluteUrl(route, origin);
   const entries: Array<[string, string]> = [
     ['en', url],
@@ -125,7 +129,16 @@ export function usePageHead(head: PageHead): void {
     upsertMeta('name', 'robots', indexable ? 'index, follow, max-image-preview:large' : 'noindex, follow');
     if (keywords?.length) upsertMeta('name', 'keywords', keywords.join(', '));
 
-    upsertLink('canonical', url);
+    // Only an indexable page gets a canonical. A noindex URL (account,
+    // archived tools, 404) must not claim a canonical identity: doing so made
+    // missing/archived URLs look like alternates of a real page in GSC.
+    if (indexable) {
+      upsertLink('canonical', url);
+    } else {
+      for (const stale of document.head.querySelectorAll('link[rel="canonical"]')) {
+        stale.remove();
+      }
+    }
 
     upsertMeta('property', 'og:type', type);
     upsertMeta('property', 'og:site_name', SITE_NAME);
@@ -144,7 +157,7 @@ export function usePageHead(head: PageHead): void {
     upsertMeta('name', 'twitter:image', imageUrl);
     upsertMeta('name', 'twitter:image:alt', imageAlt);
 
-    syncHreflang(origin, route);
+    syncHreflang(origin, route, indexable);
     syncJsonLd(JSON.parse(schemaKey) as Record<string, unknown>[]);
   }, [title, description, route, image, imageAlt, type, indexable, keywords, schemaKey]);
 }

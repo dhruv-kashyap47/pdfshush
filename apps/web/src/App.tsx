@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo } from 'react';
 import {
   createBrowserRouter,
-  Navigate,
   Outlet,
   RouterProvider,
   useLocation,
@@ -67,6 +66,9 @@ const SponsorPage = lazy(() =>
 );
 const PricingPage = lazy(() =>
   import('@/pages/pricing').then((module) => ({ default: module.PricingPage })),
+);
+const WorkflowsPage = lazy(() =>
+  import('@/pages/workflows').then((module) => ({ default: module.WorkflowsPage })),
 );
 // Sign & route is paused until R2 is available. The signer page and its API
 // client stay in the tree; restore this lazy import with the route below when
@@ -226,9 +228,17 @@ const router = createBrowserRouter([
           </Suspense>
         ),
       },
-      // Legacy URL: the workflow runner is archived. Send it to the permanent
-      // tool page, which explains why instead of showing a broken builder.
-      { path: 'workflows', element: <Navigate to="/tools/workflows" replace /> },
+      // Legacy URL: the workflow runner is archived. It stays on this URL as a
+      // stable noindex archive notice (the prerendered document does the same),
+      // so a rendered crawl no longer sees a client-side redirect.
+      {
+        path: 'workflows',
+        element: (
+          <Suspense fallback={<PageFallback />}>
+            <WorkflowsPage />
+          </Suspense>
+        ),
+      },
       {
         path: 'trust',
         element: (

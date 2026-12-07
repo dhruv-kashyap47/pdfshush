@@ -36,8 +36,12 @@ export function robotsTxtFor(origin: string): string {
     // That combination is self-defeating: Googlebot cannot see the noindex
     // directive on a disallowed URL, so a linked account URL stayed in the
     // index. Keep the page crawlable and let its own `noindex, follow` do the
-    // work. `/api/` has no HTML pages and stays blocked.
+    // work. `/api/` has no HTML pages and stays blocked, except the one
+    // first-party image route: sponsor logos are rendered by the app and a
+    // blocked `/api/...` image is exactly what GSC files under
+    // "Blocked by robots.txt".
     'Disallow: /api/',
+    'Allow: /api/sponsors/*/logo',
     `Sitemap: ${origin}/sitemap.xml`,
     '',
   ].join('\n');

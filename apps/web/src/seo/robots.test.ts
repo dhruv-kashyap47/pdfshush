@@ -46,6 +46,8 @@ describe('robotsTxtFor', () => {
     expect(robots).toContain('User-agent: *');
     expect(robots).toContain('Allow: /');
     expect(robots).toContain('Disallow: /api/');
+    // The only first-party image under /api/ must stay crawlable.
+    expect(robots).toContain('Allow: /api/sponsors/*/logo');
     expect(robots).toContain('Sitemap: https://pdfshush.com/sitemap.xml');
   });
 

@@ -437,11 +437,21 @@ function withHead(
       `<meta name="robots" content="${indexable ? 'index, follow, max-image-preview:large' : 'noindex, follow'}" />`,
     );
 
+  // A noindex document is not a canonical page. Emit no canonical or hreflang
+  // alternates for it: GSC otherwise files legacy/archived URLs under
+  // "Alternative page with proper canonical tag" instead of "Excluded by
+  // noindex", and a 404 must never credit an existing page.
+  const indexingTags = indexable
+    ? [
+        `<link rel="canonical" href="${escapeHtml(url)}" />`,
+        `<link rel="alternate" hreflang="en" href="${escapeHtml(url)}" />`,
+        `<link rel="alternate" hreflang="x-default" href="${escapeHtml(url)}" />`,
+      ]
+    : [];
+
   const tags = [
     `<meta name="keywords" content="${escapeHtml(keywords.join(', '))}" />`,
-    `<link rel="canonical" href="${escapeHtml(url)}" />`,
-    `<link rel="alternate" hreflang="en" href="${escapeHtml(url)}" />`,
-    `<link rel="alternate" hreflang="x-default" href="${escapeHtml(url)}" />`,
+    ...indexingTags,
     `<meta property="og:type" content="${type}" />`,
     `<meta property="og:site_name" content="${SITE_NAME}" />`,
     `<meta property="og:title" content="${escapeHtml(title)}" />`,
