@@ -28,6 +28,7 @@ const FOOTER_COLUMNS: { title: string; links: { label: string; to?: string; soon
     title: 'Product',
     links: [
       { label: 'All tools', to: '/#all-tools' },
+      { label: 'Resize PDF to A4', to: '/resize-pdf' },
       { label: 'Guides', to: '/guides' },
       { label: 'REST API', to: '/tools/api' },
       { label: 'MCP server', to: '/tools/mcp' },

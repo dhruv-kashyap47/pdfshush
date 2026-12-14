@@ -9,6 +9,7 @@
  */
 
 import { useEffect } from 'react';
+import { alternatesFor } from './locales.ts';
 import {
   OG_IMAGE_HEIGHT,
   OG_IMAGE_WIDTH,
@@ -69,16 +70,11 @@ function syncHreflang(origin: string, route: string, indexable: boolean): void {
   // hreflang alternates for it fed GSC's "Alternate page with proper
   // canonical tag" bucket for legacy and archived URLs.
   if (!indexable) return;
-  const url = absoluteUrl(route, origin);
-  const entries: Array<[string, string]> = [
-    ['en', url],
-    ['x-default', url],
-  ];
-  for (const [lang, href] of entries) {
+  for (const alternate of alternatesFor(route)) {
     const link = document.createElement('link');
     link.rel = 'alternate';
-    link.hreflang = lang;
-    link.href = href;
+    link.hreflang = alternate.lang;
+    link.href = absoluteUrl(alternate.route, origin);
     document.head.appendChild(link);
   }
 }

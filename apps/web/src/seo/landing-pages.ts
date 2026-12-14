@@ -143,6 +143,7 @@ export const LANDING_PAGES: LandingPage[] = [
       { label: 'Compress to 100 KB for SSC / UPSC', href: '/pdf-under-100kb' },
       { label: 'Open the Compress PDF tool', href: '/tools/compress-pdf' },
       { label: 'Split a PDF by size', href: '/tools/split-by-size' },
+      { label: 'Resize PDF pages to A4', href: '/resize-pdf' },
     ],
     toolSlug: 'compress-pdf',
     toolCta: 'Compress a PDF now',
@@ -310,9 +311,107 @@ export const LANDING_PAGES: LandingPage[] = [
       { label: 'PDF tools for exam forms', href: '/pdf-tools-for-exam-forms' },
       { label: 'Open the Compress PDF tool', href: '/tools/compress-pdf' },
       { label: 'Split a PDF by size', href: '/tools/split-by-size' },
+      { label: 'Resize PDF pages to A4', href: '/resize-pdf' },
     ],
     toolSlug: 'compress-pdf',
     toolCta: 'Compress to 100 KB',
+  },
+
+  {
+    path: '/resize-pdf',
+    title: 'Resize PDF Pages to A4 Online Free – No Cropping | PDFShush',
+    description:
+      'Resize PDF pages to A4 or Letter online free without cropping. Scale a PDF by percentage, keep text selectable, and download locally with no upload or signup.',
+    h1: 'Resize PDF Pages to A4 Online Free',
+    keywords: [
+      'resize pdf pages to a4 online',
+      'resize pdf to a4 without cropping',
+      'change pdf page size to a4',
+      'scale pdf pages online free',
+      'pdf page size converter',
+      'resize pdf paper size online',
+      'a4 pdf resizer free',
+    ],
+    image: '/og/resize-pdf.png',
+    intro: [
+      'Resize PDF pages to A4 or Letter without cropping the content. The tool fits each page into the paper size you choose and keeps its proportions, so nothing is cut off. It applies a real page transform rather than flattening the document, which means the text stays selectable and sharp at any zoom.',
+      'Use it when a form asks for A4, when a scan came out at an awkward size, or when a document needs a standard paper format to print correctly. Everything happens in your browser tab: pages are re-fitted, not uploaded, and the resized PDF is downloaded straight from memory.',
+    ],
+    sections: [
+      {
+        heading: 'How to resize a PDF to A4 without cropping',
+        paragraphs: [
+          'Choose A4 for the international 210 × 297 mm format, Letter for US paper, or a custom scale when you only need to make every page bigger or smaller. The tool fits the existing page into the requested size while preserving its aspect ratio. That leaves a margin where the proportions differ, which is the honest way to avoid cutting off text or images at the edge.',
+          'If the page is already A4 but the content sits too close to the border, choose a smaller custom scale instead. Resizing changes the page box; it does not rearrange the content. For trimming whitespace or cutting an edge off a scan, use Crop PDF rather than this tool.',
+        ],
+        bullets: [
+          'A4: 210 × 297 mm, the common size for forms and printing outside the US.',
+          'Letter: 216 × 279 mm, the standard US paper size.',
+          'Custom scale: 25% to 400% for uniform enlargement or reduction.',
+          'Fit, never stretch: proportions are kept, so no content is cropped.',
+        ],
+      },
+      {
+        heading: 'Page size is not file size',
+        paragraphs: [
+          'Resizing changes the dimensions of a page, not the number of kilobytes in the file. A page fitted to A4 can be larger or smaller in KB depending on how its images are re-encoded. If an upload portal rejects a file for being too big, the Compress PDF tool is the right place: it reduces image data and shows the measured result before download.',
+          'The two jobs are often confused because both are called “resizing a PDF”. Use this guide for paper dimensions, page scaling and print layout. Use the compression guide when the requirement is a size cap such as 100 KB or 200 KB.',
+        ],
+      },
+      {
+        heading: 'Scans, text and print quality',
+        paragraphs: [
+          'A page made from a scanned image is still an image after resizing. Enlarging it cannot add detail that the scan never captured, so a blurry source stays blurry. If the document will be printed at full size, the better fix is a fresh scan at 300 DPI; the resized copy is for fitting that page onto the right paper.',
+          'Text-based PDFs behave differently: the words stay as text, so search, copy and text selection continue to work after the page box changes. Links and bookmarks remain in place because the transform is applied to the page rather than to a rendered picture.',
+        ],
+      },
+    ],
+    steps: [
+      'Open Resize PDF and add the document.',
+      'Choose A4, Letter, or a custom scale between 25% and 400%.',
+      'Check the fitted page, then download the resized PDF.',
+    ],
+    faqs: [
+      {
+        question: 'How do I resize a PDF to A4 without cropping?',
+        answer:
+          'Add the PDF, choose A4, and apply. Every page is fitted into 210 × 297 mm while keeping its proportions, so nothing is cut off. A margin may appear when the original page had different proportions.',
+      },
+      {
+        question: 'Will resizing make the PDF smaller in KB?',
+        answer:
+          'Not necessarily. Resizing changes page dimensions, not file size. If you need the file under a limit such as 100 KB or 200 KB, use Compress PDF, which reduces image data and shows the measured size.',
+      },
+      {
+        question: 'Does resizing stretch text or images?',
+        answer:
+          'No. Pages are fitted with a transform that keeps their aspect ratio. Text is not stretched to fill the new size, and a margin is left where the proportions differ.',
+      },
+      {
+        question: 'Will the text still be selectable after resizing?',
+        answer:
+          'Yes. The tool changes the page box rather than rasterizing the page, so text stays vector and searchable, and links and bookmarks remain in place.',
+      },
+      {
+        question: 'Can I resize a scanned PDF to A4?',
+        answer:
+          'Yes, the page will fit A4, but a scan is an image and enlarging it cannot add missing detail. For print-quality output, scan the original at 300 DPI and then fit the page.',
+      },
+      {
+        question: 'Are my files uploaded when I resize a PDF?',
+        answer:
+          'No. The page transform runs in this browser tab. Your document is not sent to a server, and the result is downloaded from memory.',
+      },
+    ],
+    related: [
+      { label: 'Open the Resize PDF tool', href: '/tools/resize-pdf' },
+      { label: 'Compress PDF to 100 KB', href: '/pdf-under-100kb' },
+      { label: 'Compress a PDF', href: '/compress-pdf' },
+      { label: 'Crop a PDF', href: '/tools/crop-pdf' },
+      { label: 'Split a PDF', href: '/split-pdf' },
+    ],
+    toolSlug: 'resize-pdf',
+    toolCta: 'Resize a PDF now',
   },
 
   {
@@ -471,6 +570,7 @@ export const LANDING_PAGES: LandingPage[] = [
       { label: 'Open the Split PDF tool', href: '/tools/split-by-pages' },
       { label: 'Delete PDF pages', href: '/tools/delete-pages' },
       { label: 'Extract PDF pages', href: '/tools/extract-pages' },
+      { label: 'Resize PDF pages to A4', href: '/resize-pdf' },
     ],
     toolSlug: 'split-by-pages',
     toolCta: 'Split a PDF',
@@ -671,13 +771,12 @@ export const LANDING_PAGES: LandingPage[] = [
       {
         heading: 'What 300 DPI means for a PDF page',
         paragraphs: [
-          'DPI is a print measure: 300 DPI is roughly the resolution a print shop expects for a sharp page. For an A4 page, that is about 2480 pixels across. The tool lets you set the image width directly, so choose 2480 px when the output must be print quality, 1600 px for a good general image, or 960 px for a web preview. Higher settings produce larger files and take longer, which is why the page range matters.',
+          'DPI is a print measure: 300 DPI is roughly the resolution a print shop expects for a sharp page. For an A4 page, that is about 2480 pixels across. The tool offers fixed widths, so choose 2560 px when the output must be print quality, 1600 px for a good general image, or 960 px for a web preview. Higher settings produce larger files and take longer, which is why the page range matters.',
         ],
         bullets: [
           '960 px: quick web preview, chat sharing, small thumbnails.',
           '1600 px: a good default for slides and most uploads.',
-          '2480 px: roughly 300 DPI for an A4 page.',
-          '2560 px and above: print-quality output for posters or detailed figures.',
+          '2560 px: the print-quality option, about 300 DPI across an A4 page.',
         ],
       },
       {
@@ -689,14 +788,19 @@ export const LANDING_PAGES: LandingPage[] = [
     ],
     steps: [
       'Open PDF to JPG and add the document.',
-      'Choose JPG or PNG, set the width (2480 px for about 300 DPI), and enter a page range.',
+      'Choose JPG or PNG, set the width (2560 px for about 300 DPI on A4), and enter a page range.',
       'Convert and download the ZIP of images.',
     ],
     faqs: [
       {
         question: 'How do I convert a PDF to JPG at 300 DPI?',
         answer:
-          'Set the image width to about 2480 px for an A4 page, which corresponds to roughly 300 DPI, then convert. The exact pixel count depends on the page size.',
+          'Set the image width to 2560 px, which is about 300 DPI across a standard A4 page, then convert. The equivalent pixel width depends on the page size.',
+      },
+      {
+        question: 'Can I convert a PDF to JPG at 600 DPI?',
+        answer:
+          'This tool exports by width, with a maximum of 2560 px. That is about 300 DPI on A4, not 600 DPI. A true 600 DPI A4 page needs roughly 4960 px, so a dedicated high-resolution renderer is required for that job rather than a claim here.',
       },
       {
         question: 'Should I use JPG or PNG?',

@@ -50,6 +50,7 @@ import {
   SITE_NAME,
   SITE_ORIGIN,
 } from '../src/seo/site.ts';
+import { alternatesFor } from '../src/seo/locales.ts';
 import {
   breadcrumbSchema,
   faqPageSchema,
@@ -158,14 +159,14 @@ html.js .pre-static{display:none}
 `.trim();
 
 function header(): string {
-  return `<header class="pre-header"><a class="pre-brand" href="/">PDFShush</a><nav class="pre-nav" aria-label="Primary"><a href="/#all-tools">All tools</a><a href="/compress-pdf">Compress PDF</a><a href="/merge-pdf">Merge PDF</a><a href="/split-pdf">Split PDF</a><a href="/pdf-editor-online-free">Edit PDF</a><a href="/pdf-under-200kb">200 KB guide</a><a href="/trust">Privacy</a><a href="/about">About</a><a href="/contact">Contact</a></nav></header>`;
+  return `<header class="pre-header"><a class="pre-brand" href="/">PDFShush</a><nav class="pre-nav" aria-label="Primary"><a href="/#all-tools">All tools</a><a href="/compress-pdf">Compress PDF</a><a href="/merge-pdf">Merge PDF</a><a href="/split-pdf">Split PDF</a><a href="/pdf-editor-online-free">Edit PDF</a><a href="/pdf-under-200kb">200 KB guide</a><a href="/resize-pdf">Resize to A4</a><a href="/trust">Privacy</a><a href="/about">About</a><a href="/contact">Contact</a></nav></header>`;
 }
 
 function footer(): string {
   // Mirrors the React footer's crawlable link set. A prerendered document is
   // what a crawler reads before JavaScript, so every indexable secondary page
   // (verifier, pricing, sponsor, guides, brand page) needs an in-bound link here.
-  return `<footer class="pre-footer"><a href="/">Home</a><a href="/compress-pdf">Compress PDF</a><a href="/merge-pdf">Merge PDF</a><a href="/split-pdf">Split PDF</a><a href="/pdf-to-jpg">PDF to JPG</a><a href="/jpg-to-pdf">JPG to PDF</a><a href="/unlock-pdf">Unlock PDF</a><a href="/pdf-dark-mode">Dark mode</a><a href="/pdf-tools-no-signup">No signup</a><a href="/guides">Guides</a><a href="/pdfshush">What is PDFShush</a><a href="/verify">Verify a redaction</a><a href="/trust">How privacy is proven</a><a href="/pricing">Pricing</a><a href="/sponsor">Sponsor</a><a href="/privacy">Privacy policy</a><a href="/terms">Terms</a><a href="/about">About</a><a href="/contact">Contact</a><a href="/status">Status</a><p>PDFShush runs in your browser. Files are not uploaded for client-side tools.</p></footer>`;
+  return `<footer class="pre-footer"><a href="/">Home</a><a href="/compress-pdf">Compress PDF</a><a href="/merge-pdf">Merge PDF</a><a href="/split-pdf">Split PDF</a><a href="/pdf-to-jpg">PDF to JPG</a><a href="/jpg-to-pdf">JPG to PDF</a><a href="/unlock-pdf">Unlock PDF</a><a href="/resize-pdf">Resize PDF</a><a href="/pdf-dark-mode">Dark mode</a><a href="/pdf-tools-no-signup">No signup</a><a href="/guides">Guides</a><a href="/pdfshush">What is PDFShush</a><a href="/verify">Verify a redaction</a><a href="/trust">How privacy is proven</a><a href="/pricing">Pricing</a><a href="/sponsor">Sponsor</a><a href="/privacy">Privacy policy</a><a href="/terms">Terms</a><a href="/about">About</a><a href="/contact">Contact</a><a href="/status">Status</a><p>PDFShush runs in your browser. Files are not uploaded for client-side tools.</p></footer>`;
 }
 
 function relatedTools(tool: ToolEntry, tools: ToolEntry[]): ToolEntry[] {
@@ -444,8 +445,10 @@ function withHead(
   const indexingTags = indexable
     ? [
         `<link rel="canonical" href="${escapeHtml(url)}" />`,
-        `<link rel="alternate" hreflang="en" href="${escapeHtml(url)}" />`,
-        `<link rel="alternate" hreflang="x-default" href="${escapeHtml(url)}" />`,
+        ...alternatesFor(route).map(
+          (alternate) =>
+            `<link rel="alternate" hreflang="${escapeHtml(alternate.lang)}" href="${escapeHtml(origin + (alternate.route === '/' ? '/' : alternate.route))}" />`,
+        ),
       ]
     : [];
 
@@ -1009,8 +1012,15 @@ export function prerenderPlugin(options: PrerenderOptions): Plugin {
             '  <url>',
             `    <loc>${loc}</loc>`,
             `    <lastmod>${buildDate}</lastmod>`,
-            '    <xhtml:link rel="alternate" hreflang="en" href="' + loc + '" />',
-            '    <xhtml:link rel="alternate" hreflang="x-default" href="' + loc + '" />',
+            ...alternatesFor(entry.route).map(
+              (alternate) =>
+                '    <xhtml:link rel="alternate" hreflang="' +
+                alternate.lang +
+                '" href="' +
+                origin +
+                (alternate.route === '/' ? '/' : alternate.route) +
+                '" />',
+            ),
             '  </url>',
           ].join('\n');
         }),

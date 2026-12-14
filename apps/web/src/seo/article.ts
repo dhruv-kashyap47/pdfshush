@@ -1,7 +1,7 @@
 /** Structured data shared by the guide page and the prerenderer. */
 
-import { absolute } from './schema';
-import { SITE_NAME, SITE_ORIGIN } from './site';
+import { absolute } from './schema.ts';
+import { SITE_NAME, SITE_ORIGIN } from './site.ts';
 
 export function articleSchema(
   input: {

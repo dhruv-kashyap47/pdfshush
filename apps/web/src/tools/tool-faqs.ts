@@ -502,6 +502,16 @@ export const TOOL_FAQS: Record<string, readonly ToolFaqItem[]> = {
         'It reads the document text in reading order and works within the 400,000-character context limit. Very long PDFs may need to be split into sections.',
     },
     {
+      question: 'Can I chat with several PDFs and compare them?',
+      answer:
+        'Not in this tool. Chat with PDF opens one document at a time and cites pages from that file. There is no multi-document workspace, so questions that span two files cannot be answered here. Use Summarize PDF on each file separately, or compare the cited answers yourself.',
+    },
+    {
+      question: 'Can I ask questions about a scanned PDF?',
+      answer:
+        'Only if the scan has a readable text layer. A picture-only scan has no words to search, so run OCR PDF first, then open the searchable result here and ask your question.',
+    },
+    {
       question: 'Which AI providers can I use?',
       answer:
         'Bring a key from a supported provider, or use pdfshush AI where available. Your key is stored in this browser only and is never sent to pdfshush.',

@@ -340,7 +340,7 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
     keywords: ['chat with pdf', 'ask pdf questions', 'pdf chatbot', 'talk to pdf'],
     benefit: 'Ask questions about a document and see the pages used.',
     summary:
-      'Chat with PDF turns a document into a conversation: ask for a date, a clause, a definition or a comparison, and the answer cites the pages it used. Follow-up questions keep the context, so you can narrow a point without restating the whole brief. The file is parsed in the browser and your provider key is stored locally, with the request going directly to the model you configured.',
+      'Chat with PDF turns one document at a time into a conversation: ask for a date, a clause, a definition or a comparison within that file, and the answer cites the pages it used. Follow-up questions keep the context, so you can narrow a point without restating the whole brief. The file is parsed in the browser and your provider key is stored locally, with the request going directly to the model you configured.',
     audience:
       'People checking a long policy, students testing their understanding, and office teams hunting for one detail in a hundred-page report.',
     steps: [
