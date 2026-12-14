@@ -27,9 +27,9 @@
     "pdfjs-dist": "^6.4.299"
   },
   "devDependencies": {
-    "@napi-rs/canvas": "1.0.10",
+    "@napi-rs/canvas": "1.2.1",
     "dejavu-fonts-ttf": "^2.37.3",
-    "typescript": "~5.9.3",
-    "vitest": "^5.0.3"
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
   }
 }
