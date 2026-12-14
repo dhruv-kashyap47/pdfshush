@@ -15,8 +15,8 @@
   "dependencies": {
     "@pdfshush/ai-provider": "workspace:*",
     "@pdfshush/pdf-core": "workspace:*",
-    "hono": "^4.13.18",
-    "jose": "^6.2.12"
+    "hono": "^5.0.1",
+    "jose": "^6.3.1"
   },
   "devDependencies": {
     "typescript": "~5.9.3",
